@@ -6,9 +6,13 @@ import { reducedMotion } from '../../lib/motion';
 import { skyColors, ridge, mix, rgbToCss, luminance, seeded } from './sky';
 import { seasonById } from '../../data/seasons';
 
-// The hero sky is a painting of the sky over Lalitpur right now.
-// Static layers are cached and re-painted every 20 seconds; stars, clouds,
-// rain and festival details animate on top.
+// The hero sky is a painting of the sky over Lalitpur right now: the real
+// sun and moon (with its phase), stars, live weather, a shaded Himalaya
+// range, the Mahabharat hills and the rooftops and pagodas of Patan.
+// Static layers are cached and repainted every 20 seconds; stars, clouds,
+// birds, rain and festival details animate on top. During Dashain, kites
+// fly from the rooftops on strings that sag and pull with the live wind, and
+// the pointer can tug them; a bamboo ping swings on the hill.
 
 const param = (k) => {
   try {
@@ -17,6 +21,15 @@ const param = (k) => {
     return null;
   }
 };
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const KITE_COLOURS = [
+  ['#e2312f', '#f6c445'],
+  ['#1f6fd6', '#f4f1e8'],
+  ['#1f9d55', '#f2a31b'],
+  ['#c9268c', '#ffd34d'],
+  ['#f2a31b', '#2b2f6b'],
+  ['#e85d25', '#1f9d55'],
+];
 
 export default function SkyCanvas({ onTone }) {
   const ref = useRef(null);
@@ -31,6 +44,7 @@ export default function SkyCanvas({ onTone }) {
     let visible = true;
     let raf = 0;
     let lastPaint = 0;
+    let lastTime = 0;
     let layers = null;
     let stars = [];
     let clouds = [];
@@ -38,15 +52,18 @@ export default function SkyCanvas({ onTone }) {
     let kites = [];
     let diyos = [];
     let puffs = [];
+    let birds = null;
+    let meteor = null;
     let flash = 0;
     let tone = null;
+    const pointer = { x: -1e4, y: -1e4, vx: 0, vy: 0, t: 0, inside: false };
 
     const state = () => {
       const world = getWorld();
       const season = param('season') ? seasonById(param('season')) : world.season;
       let weather = getWeather();
       const wParam = param('weather');
-      if (wParam) weather = { kind: wParam, cloud: wParam === 'clear' ? 0 : 0.9, label: wParam };
+      if (wParam) weather = { kind: wParam, cloud: wParam === 'clear' ? 0 : 0.9, label: wParam, wind: 12 };
       const pref = getState().themePref;
       let elevation = world.sun.elevation;
       // A forced theme moves the painted sky to match it.
@@ -56,91 +73,133 @@ export default function SkyCanvas({ onTone }) {
       return { world, season, weather, elevation, festival };
     };
 
-    const offscreen = () => {
+    const offscreen = (w = W, h = H) => {
       const c = document.createElement('canvas');
-      c.width = W * dpr;
-      c.height = H * dpr;
+      c.width = Math.max(1, Math.round(w * dpr));
+      c.height = Math.max(1, Math.round(h * dpr));
       const g = c.getContext('2d');
       g.scale(dpr, dpr);
       return [c, g];
     };
 
+    // ---- static painting ----------------------------------------------------
     const paintStatic = () => {
       const { world, season, weather, elevation, festival } = state();
       const col = skyColors(elevation, { season, weather });
-      const night = Math.max(0, Math.min(1, (-elevation - 2) / 10));
+      const night = clamp((-elevation - 2) / 10, 0, 1);
+      const dayness = col.day;
+      const rand = seeded(11);
 
-      // Sky gradient + sun + moon.
+      // Map azimuth to x with south at the centre, so the day's arc is visible.
+      const azX = (az) => W * (0.5 + (az - 180) / 220);
+      const elY = (el) => H * 0.7 - (el / 70) * H * 0.6;
+      const sunX = clamp(azX(world.sun.azimuth), W * 0.08, W * 0.92);
+      const sunY = elY(Math.max(-2, world.sun.elevation));
+      const lightFromLeft = sunX < W * 0.5;
+
+      // Sky gradient, sun and moon.
       const [sky, g] = offscreen();
       const grad = g.createLinearGradient(0, 0, 0, H);
       grad.addColorStop(0, rgbToCss(col.top));
-      grad.addColorStop(0.55, rgbToCss(col.mid));
-      grad.addColorStop(0.82, rgbToCss(col.horizon));
+      grad.addColorStop(0.5, rgbToCss(mix(col.top, col.mid, 0.75)));
+      grad.addColorStop(0.74, rgbToCss(col.mid));
+      grad.addColorStop(0.9, rgbToCss(col.horizon));
       grad.addColorStop(1, rgbToCss(col.horizon));
       g.fillStyle = grad;
       g.fillRect(0, 0, W, H);
 
-      // Map azimuth to x with south at the centre, so the day's arc is visible.
-      const azX = (az) => W * (0.5 + (az - 180) / 220);
-      const elY = (el) => H * 0.72 - (el / 70) * H * 0.62;
+      // A warm band low on the horizon at the golden hours.
+      const golden = clamp(1 - Math.abs(elevation - 2) / 9, 0, 1);
+      if (golden > 0.02) {
+        const band = g.createRadialGradient(sunX, H * 0.78, 0, sunX, H * 0.78, W * 0.7);
+        band.addColorStop(0, `rgba(255,170,100,${0.38 * golden})`);
+        band.addColorStop(1, 'rgba(255,170,100,0)');
+        g.fillStyle = band;
+        g.fillRect(0, 0, W, H);
+      }
+
+      // The Milky Way, faint, on dark nights.
+      if (night > 0.6) {
+        g.save();
+        g.translate(W * 0.55, H * 0.3);
+        g.rotate(-0.55);
+        const mw = g.createLinearGradient(0, -H * 0.12, 0, H * 0.12);
+        const a = 0.07 * night * (1 - (weather?.cloud ?? 0)) * (1 - (world.moon.illumination || 0) * 0.6);
+        mw.addColorStop(0, 'rgba(200,210,255,0)');
+        mw.addColorStop(0.5, `rgba(214,220,255,${a})`);
+        mw.addColorStop(1, 'rgba(200,210,255,0)');
+        g.fillStyle = mw;
+        g.fillRect(-W, -H * 0.12, W * 2, H * 0.24);
+        g.restore();
+      }
 
       const sunVisible = elevation > -3;
+      const covered = ['cloudy', 'rain', 'storm', 'drizzle'].includes(weather?.kind);
       if (sunVisible) {
-        const sx = Math.max(W * 0.08, Math.min(W * 0.92, azX(world.sun.azimuth)));
-        const sy = elY(Math.max(-2, world.sun.elevation));
         const warm = Math.max(0, 1 - Math.max(0, elevation) / 14);
         const sunCol = mix([255, 252, 240], [255, 170, 90], warm);
-        const r = Math.min(W, H) * 0.035;
-        const glow = g.createRadialGradient(sx, sy, 0, sx, sy, r * 9);
-        glow.addColorStop(0, rgbToCss(sunCol, 0.55));
-        glow.addColorStop(0.25, rgbToCss(sunCol, 0.18));
+        const r = Math.min(W, H) * 0.034;
+        const glow = g.createRadialGradient(sunX, sunY, 0, sunX, sunY, r * 12);
+        glow.addColorStop(0, rgbToCss(sunCol, covered ? 0.3 : 0.6));
+        glow.addColorStop(0.18, rgbToCss(sunCol, covered ? 0.1 : 0.2));
         glow.addColorStop(1, rgbToCss(sunCol, 0));
         g.fillStyle = glow;
         g.fillRect(0, 0, W, H);
-        const cover = weather?.kind === 'cloudy' || weather?.kind === 'rain' || weather?.kind === 'storm' ? 0.25 : 1;
-        g.fillStyle = rgbToCss(sunCol, cover);
+        g.fillStyle = rgbToCss(sunCol, covered ? 0.25 : 1);
         g.beginPath();
-        g.arc(sx, sy, r, 0, Math.PI * 2);
+        g.arc(sunX, sunY, r, 0, Math.PI * 2);
         g.fill();
       }
 
       const moon = world.moon;
       if (moon.elevation > -2 && moon.illumination > 0.02 && night > 0.1) {
-        const mx = Math.max(W * 0.1, Math.min(W * 0.9, azX(moon.azimuth)));
+        const mx = clamp(azX(moon.azimuth), W * 0.1, W * 0.9);
         const my = elY(moon.elevation);
-        const r = Math.min(W, H) * 0.028;
-        const halo = g.createRadialGradient(mx, my, 0, mx, my, r * 7);
-        halo.addColorStop(0, `rgba(220,226,255,${0.22 * moon.illumination})`);
+        const r = Math.min(W, H) * 0.03;
+        const halo = g.createRadialGradient(mx, my, 0, mx, my, r * 8);
+        halo.addColorStop(0, `rgba(220,226,255,${0.24 * moon.illumination})`);
         halo.addColorStop(1, 'rgba(220,226,255,0)');
         g.fillStyle = halo;
         g.fillRect(0, 0, W, H);
-        // Draw the lit part of the disc for the real phase.
+        // The lit part of the disc for the real phase, with a few maria.
         g.save();
         g.translate(mx, my);
         g.fillStyle = 'rgba(30,34,52,0.9)';
         g.beginPath();
         g.arc(0, 0, r, 0, Math.PI * 2);
         g.fill();
+        g.beginPath();
+        g.arc(0, 0, r, 0, Math.PI * 2);
+        g.clip();
         g.fillStyle = '#f2efe4';
         g.beginPath();
         const waxing = moon.waxing;
         const k = Math.cos(moon.phase * Math.PI * 2); // 1 new, -1 full
         g.arc(0, 0, r, -Math.PI / 2, Math.PI / 2, !waxing);
-        g.ellipse(0, 0, Math.abs(k) * r, r, 0, Math.PI / 2, -Math.PI / 2, (k > 0) === waxing ? true : false);
+        g.ellipse(0, 0, Math.abs(k) * r, r, 0, Math.PI / 2, -Math.PI / 2, k > 0 === waxing);
         g.fill();
+        g.globalCompositeOperation = 'source-atop';
+        g.fillStyle = 'rgba(150,150,160,0.28)';
+        [
+          [-0.3, -0.25, 0.28],
+          [0.2, 0.1, 0.22],
+          [-0.1, 0.35, 0.16],
+        ].forEach(([x, y, s]) => {
+          g.beginPath();
+          g.arc(x * r, y * r, s * r, 0, Math.PI * 2);
+          g.fill();
+        });
         g.restore();
       }
 
-      // Mountains, far to near, with atmospheric perspective.
-      const dayness = col.day;
+      // ---- the Himalaya, shaded by the real sun --------------------------------
       const alpenglow = Math.max(0, 1 - Math.abs(elevation - 1.5) / 7) * (1 - night);
-      const farBase = mix(col.horizon, col.top, 0.25);
-      const far = mix(farBase, [20, 26, 48], 0.25 + night * 0.4);
-      const midC = mix(far, dayness > 0.5 ? [58, 78, 92] : [12, 16, 32], 0.55);
-      const nearC = dayness > 0.5 ? mix([40, 58, 58], col.mid, 0.12) : [6, 8, 16];
-      const snow = mix(mix([248, 250, 255], [255, 176, 150], alpenglow), [96, 106, 140], night * 0.85);
+      const farBase = mix(col.horizon, col.top, 0.3);
+      const far = mix(farBase, [24, 30, 54], 0.22 + night * 0.45);
+      const snowLit = mix(mix([250, 252, 255], [255, 180, 150], alpenglow), [110, 120, 156], night * 0.8);
+      const snowShade = mix(mix(far, [150, 170, 210], 0.55), [40, 48, 80], night * 0.6);
 
-      const layer = (pts, fill, snowLine, snowColor) => {
+      const range = (pts, fill, { snow = 0, relief = 0, haze = 0 } = {}) => {
         const [c, lg] = offscreen();
         lg.beginPath();
         lg.moveTo(0, H);
@@ -149,26 +208,139 @@ export default function SkyCanvas({ onTone }) {
         lg.closePath();
         lg.fillStyle = rgbToCss(fill);
         lg.fill();
-        if (snowLine) {
-          lg.save();
-          lg.clip();
-          const sg = lg.createLinearGradient(0, snowLine - H * 0.09, 0, snowLine + H * 0.02);
-          sg.addColorStop(0, rgbToCss(snowColor, 0.95));
-          sg.addColorStop(1, rgbToCss(snowColor, 0));
-          lg.fillStyle = sg;
-          lg.fillRect(0, 0, W, snowLine + H * 0.02);
-          lg.restore();
+        lg.save();
+        lg.clip();
+        if (relief) {
+          // Shaded relief: slopes facing the sun are lit, the far sides fall
+          // into blue shadow. Slopes are smoothed over a few metres of ridge
+          // and each strip fades down its fall line, so it reads as rock
+          // and snow, not stripes.
+          const n = pts.length;
+          const slopeAt = (i) => {
+            const a2 = pts[Math.max(0, i - 4)];
+            const b2 = pts[Math.min(n - 1, i + 4)];
+            return (b2[1] - a2[1]) / Math.max(1, b2[0] - a2[0]);
+          };
+          const litC = snow ? snowLit : mix(fill, [255, 255, 255], 0.22);
+          const shadeC = snow ? snowShade : mix(fill, [0, 6, 30], 0.4);
+          for (let i = 0; i < n - 1; i++) {
+            const [x, y] = pts[i];
+            const facing = (lightFromLeft ? -1 : 1) * slopeAt(i);
+            const depth = H * relief * (0.75 + 0.35 * Math.sin(i * 0.21 + y * 0.05) + 0.15 * Math.sin(i * 0.9));
+            const c = facing > 0 ? litC : shadeC;
+            const a = facing > 0 ? clamp(facing * 1.3, 0, 0.9) : clamp(-facing * 1.1 + 0.1, 0, 0.62);
+            const sg = lg.createLinearGradient(0, y, 0, y + depth);
+            sg.addColorStop(0, rgbToCss(c, a));
+            sg.addColorStop(1, rgbToCss(c, 0));
+            lg.fillStyle = sg;
+            lg.fillRect(x, y - 1, pts[i + 1][0] - x + 0.75, depth);
+          }
         }
+        if (snow) {
+          // Snow lies above the snow line; below it, rock in the haze.
+          const top = Math.min(...pts.map((p) => p[1]));
+          const line = top + H * snow;
+          const sg = lg.createLinearGradient(0, line - H * 0.04, 0, line + H * 0.07);
+          sg.addColorStop(0, rgbToCss(far, 0));
+          sg.addColorStop(1, rgbToCss(far, 0.96));
+          lg.fillStyle = sg;
+          lg.fillRect(0, line - H * 0.04, W, H);
+        }
+        if (haze) {
+          const hz = lg.createLinearGradient(0, H * 0.5, 0, H);
+          hz.addColorStop(0, rgbToCss(col.horizon, 0));
+          hz.addColorStop(1, rgbToCss(col.horizon, haze));
+          lg.fillStyle = hz;
+          lg.fillRect(0, H * 0.5, W, H * 0.5);
+        }
+        lg.restore();
         return c;
       };
 
-      const farPts = ridge(W, 11, { base: H * 0.74, amp: H * 0.2, peaks: 6, jag: 1.2 });
-      const minFar = Math.min(...farPts.map((p) => p[1]));
-      const farLayer = layer(farPts, far, minFar + H * 0.075, snow);
-      const midLayer = layer(ridge(W, 23, { base: H * 0.84, amp: H * 0.12, peaks: 2, jag: 0.6 }), midC);
-      const nearLayer = layer(ridge(W, 41, { base: H * 0.95, amp: H * 0.1, peaks: 1, jag: 0.4 }), nearC);
+      const farPts = ridge(W, 11, { base: H * 0.72, amp: H * 0.2, peaks: 6, jag: 1.1, points: Math.max(240, Math.round(W / 3)) });
+      const farLayer = range(farPts, far, { snow: 0.11, relief: 0.12, haze: 0.45 });
+      const midC = mix(mix(far, dayness > 0.5 ? [52, 76, 74] : [12, 18, 32], 0.6), col.horizon, 0.12);
+      const midLayer = range(ridge(W, 23, { base: H * 0.83, amp: H * 0.11, peaks: 2, jag: 0.5 }), midC, { relief: 0.05, haze: 0.3 });
 
-      layers = { sky, farLayer, midLayer, nearLayer, col, night, festival, weather, season, elevation };
+      // ---- Patan rooftops and pagodas -----------------------------------------
+      const [city, cg] = offscreen();
+      const cityC = dayness > 0.5 ? mix(mix([64, 82, 84], col.horizon, 0.45), col.mid, 0.1) : mix([8, 10, 20], col.mid, 0.12);
+      const base = H * 0.905;
+      cg.fillStyle = rgbToCss(cityC);
+      const windows = [];
+      const roofs = [];
+      let x = -10;
+      const r3 = seeded(41);
+      const pagodaAt = [0.12, 0.47, 0.5, 0.79].map((p) => p * W);
+      while (x < W + 20) {
+        const bw = 18 + r3() * 34;
+        const bh = H * (0.022 + r3() * 0.034);
+        cg.fillRect(x, base - bh, bw + 0.5, H);
+        roofs.push({ x: x + bw / 2, y: base - bh });
+        // a stair head or a water tank on some roofs
+        if (r3() < 0.35) cg.fillRect(x + bw * 0.6, base - bh - 6, bw * 0.28, 6);
+        if (r3() < 0.25) {
+          cg.beginPath();
+          cg.ellipse(x + bw * 0.25, base - bh - 4, 4, 4, 0, 0, Math.PI * 2);
+          cg.fill();
+        }
+        const rows = Math.floor(bh / 9);
+        for (let rr = 0; rr < rows; rr++)
+          for (let cc = 0; cc < Math.floor(bw / 9); cc++)
+            if (r3() < 0.32) windows.push([x + 3 + cc * 9, base - bh + 4 + rr * 9, r3()]);
+        x += bw;
+      }
+      // Pagodas: tiered roofs with flared eaves and a gilded gajur on top.
+      const pagoda = (px, tiers, size) => {
+        const bh = H * 0.05 * size;
+        cg.fillRect(px - 16 * size, base - bh, 32 * size, bh);
+        let y = base - bh;
+        for (let i = 0; i < tiers; i++) {
+          const w = (46 - i * 9) * size;
+          const h = (14 - i * 1.5) * size;
+          cg.beginPath();
+          cg.moveTo(px - w / 2 - 4 * size, y + 2 * size);
+          cg.quadraticCurveTo(px - w / 2, y - 1, px - w / 4, y - h);
+          cg.lineTo(px + w / 4, y - h);
+          cg.quadraticCurveTo(px + w / 2, y - 1, px + w / 2 + 4 * size, y + 2 * size);
+          cg.closePath();
+          cg.fill();
+          if (i < tiers - 1) cg.fillRect(px - w / 4 + 3 * size, y - h - 8 * size, w / 2 - 6 * size, 8 * size);
+          y -= h + (i < tiers - 1 ? 8 * size : 0);
+        }
+        cg.fillRect(px - 1.2 * size, y - 12 * size, 2.4 * size, 12 * size);
+        cg.save();
+        cg.fillStyle = night > 0.5 ? 'rgba(255,200,110,0.9)' : 'rgba(214,168,72,0.95)';
+        cg.beginPath();
+        cg.arc(px, y - 13 * size, 2.6 * size, 0, Math.PI * 2);
+        cg.fill();
+        cg.restore();
+      };
+      const scale = clamp(W / 1280, 0.6, 1.3);
+      pagoda(pagodaAt[0], 3, scale);
+      pagoda(pagodaAt[1], 2, scale * 0.8);
+      pagoda(pagodaAt[2], 3, scale * 1.1);
+      pagoda(pagodaAt[3], 5, scale * 0.95);
+      if (night > 0.35) {
+        windows.forEach(([wx, wy, lit]) => {
+          if (lit > 0.55) return;
+          cg.fillStyle = `rgba(255,${190 + Math.round(lit * 60)},120,${0.55 + lit * 0.4})`;
+          cg.fillRect(wx, wy, 3, 4);
+        });
+      }
+      // Daytime: the city sits in the valley haze, so the words above stay
+      // readable.
+      if (dayness > 0.3) {
+        const hz = cg.createLinearGradient(0, base - H * 0.12, 0, H);
+        hz.addColorStop(0, rgbToCss(col.horizon, 0.15));
+        hz.addColorStop(1, rgbToCss(col.horizon, 0.35));
+        cg.globalCompositeOperation = 'source-atop';
+        cg.fillStyle = hz;
+        cg.fillRect(0, 0, W, H);
+        cg.globalCompositeOperation = 'source-over';
+      }
+
+      layers = { sky, farLayer, midLayer, city, col, night, festival, weather, season, elevation, sunX, sunY, dayness, roofs };
 
       const lum = luminance(mix(col.mid, col.top, 0.4));
       const nextTone = lum > 0.32 ? 'light' : 'dark';
@@ -177,109 +349,317 @@ export default function SkyCanvas({ onTone }) {
         onTone?.(tone);
       }
 
-      // Seed the moving parts for this sky.
-      const rand = seeded(7);
-      if (!stars.length) stars = Array.from({ length: 240 }, () => ({ x: rand(), y: rand() * 0.72, r: rand() ** 3 * 1.6 + 0.3, tw: rand() * Math.PI * 2, sp: 0.6 + rand() * 1.8 }));
-      const cloudCount = Math.round(4 + (weather?.cloud ?? 0.25) * 10 + (season?.id === 'barsha' ? 6 : 0) - (season?.id === 'sharad' && !weather ? 2 : 0));
-      if (clouds.length !== cloudCount) clouds = Array.from({ length: Math.max(2, cloudCount) }, (_, i) => ({ x: rand() * 1.2 - 0.1, y: 0.12 + rand() * 0.45, w: 0.12 + rand() * 0.22, h: 0.03 + rand() * 0.05, sp: 0.002 + rand() * 0.006, layer: i % 2 }));
+      // ---- the moving parts for this sky ----------------------------------------
+      if (!stars.length) stars = Array.from({ length: 260 }, () => ({ x: rand(), y: rand() * 0.7, r: rand() ** 3 * 1.6 + 0.3, tw: rand() * Math.PI * 2, sp: 0.6 + rand() * 1.8 }));
+      const cloudCount = Math.max(2, Math.round(3 + (weather?.cloud ?? 0.25) * 9 + (season?.id === 'barsha' ? 5 : 0) - (season?.id === 'sharad' && !weather ? 1 : 0)));
+      // Each cloud is a pre-rendered puff cluster, lit from the sun's side.
+      const lit = mix(mix(col.mid, [255, 255, 255], 0.65 * dayness + 0.08), [255, 214, 180], golden * 0.5);
+      const shade = mix(mix(col.mid, col.top, 0.3), [90, 96, 120], 0.25 + night * 0.4);
+      clouds = Array.from({ length: cloudCount }, (_, i) => {
+        const cw = W * (0.14 + rand() * 0.18);
+        const ch = cw * 0.42;
+        const [cc, cx] = offscreen(cw, ch);
+        const puffs2 = 6 + Math.floor(rand() * 6);
+        for (let p = 0; p < puffs2; p++) {
+          const px = cw * (0.15 + rand() * 0.7);
+          const py = ch * (0.45 + rand() * 0.25);
+          const pr = ch * (0.22 + rand() * 0.28);
+          const pg = cx.createRadialGradient(px - (lightFromLeft ? pr * 0.3 : -pr * 0.3), py - pr * 0.4, pr * 0.1, px, py, pr);
+          pg.addColorStop(0, rgbToCss(lit, 0.85));
+          pg.addColorStop(0.6, rgbToCss(mix(lit, shade, 0.5), 0.5));
+          pg.addColorStop(1, rgbToCss(shade, 0));
+          cx.fillStyle = pg;
+          cx.fillRect(0, 0, cw, ch);
+        }
+        return { img: cc, w: cw, h: ch, x: rand() * 1.3 - 0.15, y: 0.08 + rand() * 0.42, sp: 0.004 + rand() * 0.008, layer: i % 2, alpha: 0.55 + rand() * 0.4 };
+      });
       const raining = ['rain', 'drizzle', 'storm'].includes(weather?.kind);
       drops = raining ? Array.from({ length: weather.kind === 'drizzle' ? 90 : 220 }, () => ({ x: rand(), y: rand(), l: 0.02 + rand() * 0.03, sp: 0.9 + rand() * 0.8 })) : [];
-      kites = festival === 'kites' ? Array.from({ length: 5 }, (_, i) => ({ x: 0.15 + i * 0.17 + rand() * 0.05, y: 0.18 + rand() * 0.25, s: 0.7 + rand() * 0.6, hue: ['#e2312f', '#f2a31b', '#2b6cd6', '#1f9d55', '#c9268c'][i], ph: rand() * 6 })) : [];
       diyos = festival === 'diyo' ? Array.from({ length: 18 }, (_, i) => ({ x: (i + 0.5) / 18, ph: rand() * 6 })) : [];
       puffs = festival === 'colours' ? Array.from({ length: 14 }, () => ({ x: rand(), y: 0.25 + rand() * 0.5, r: 0.05 + rand() * 0.1, c: ['#ff3d7f', '#ffd400', '#18c3a1', '#7a5cff', '#ff7a1a'][Math.floor(rand() * 5)] })) : [];
+      if (festival === 'kites') seedKites();
+      else kites = [];
     };
 
+    // ---- Dashain kites ---------------------------------------------------------
+    // Each kite is tied to a rooftop. It wants to sit downwind at an angle
+    // set by the wind; gusts make it dance, the string sags when the wind
+    // drops, and the pointer can tug it. Two ribbon tails follow with simple
+    // verlet physics.
+    const seedKites = () => {
+      const want = W < 600 ? 4 : W < 1100 ? 5 : 7;
+      if (kites.length === want && kites[0]?.W === W) return;
+      const r = seeded(77);
+      const roofs = layers?.roofs || [];
+      kites = Array.from({ length: want }, (_, i) => {
+        const ax = W * (0.06 + (i + 0.3 * r()) * (0.9 / want));
+        const roof = roofs.reduce((best, p) => (Math.abs(p.x - ax) < Math.abs(best.x - ax) ? p : best), roofs[0] || { x: ax, y: H * 0.88 });
+        const L = H * (0.48 + r() * 0.24);
+        const [a, b] = KITE_COLOURS[i % KITE_COLOURS.length];
+        const kite = { W, ax: roof.x, ay: roof.y - 2, L, a, b, s: (W < 600 ? 11 : 14) * (0.8 + r() * 0.5), ph: r() * 10, x: roof.x, y: roof.y - L * 0.9, vx: 0, vy: 0, angle: 0, tail: [] };
+        for (let k = 0; k < 7; k++) kite.tail.push({ x: kite.x, y: kite.y + k * 5, px: kite.x, py: kite.y + k * 5 });
+        return kite;
+      });
+    };
+
+    const windNow = (t) => {
+      const kmh = layers?.weather?.wind ?? 8;
+      const base = clamp(kmh / 18, 0.25, 1.4);
+      const gust = 0.75 + 0.25 * Math.sin(t * 0.37) + 0.18 * Math.sin(t * 1.13 + 2) + 0.1 * Math.sin(t * 2.9);
+      return base * gust;
+    };
+
+    const stepKites = (t, dt) => {
+      const wind = windNow(t);
+      kites.forEach((k) => {
+        // Where the wind would hold it: downwind (to the right) and high.
+        const elev = clamp(0.95 + wind * 0.35, 0.9, 1.35) + Math.sin(t * 0.6 + k.ph) * 0.1;
+        const lateral = Math.sin(t * 0.43 + k.ph) * 0.22 + 0.18;
+        let tx = k.ax + Math.cos(elev - lateral) * k.L * 0.55;
+        let ty = k.ay - Math.sin(elev) * k.L * (0.8 + 0.12 * wind);
+        // Pointer: a tug pulls the kite towards it and makes it climb.
+        if (pointer.inside) {
+          const dx = pointer.x - k.x;
+          const dy = pointer.y - k.y;
+          const d = Math.hypot(dx, dy);
+          const reach = Math.max(140, W * 0.12);
+          if (d < reach) {
+            const f = (1 - d / reach) ** 2;
+            tx += dx * 0.55 * f + pointer.vx * 0.04 * f;
+            ty += dy * 0.35 * f - 40 * f;
+          }
+        }
+        const kSpring = 2.2 + wind;
+        k.vx += (tx - k.x) * kSpring * dt - k.vx * 1.8 * dt;
+        k.vy += (ty - k.y) * kSpring * dt - k.vy * 1.8 * dt;
+        k.x += k.vx * dt;
+        k.y += k.vy * dt;
+        // The string never stretches.
+        const sx = k.x - k.ax;
+        const sy = k.y - k.ay;
+        const len = Math.hypot(sx, sy);
+        if (len > k.L) {
+          k.x = k.ax + (sx / len) * k.L;
+          k.y = k.ay + (sy / len) * k.L;
+        }
+        k.angle = Math.atan2(k.vx, -k.vy - 30) * 0.25 + Math.sin(t * 2.3 + k.ph) * 0.12 * wind;
+        k.tension = clamp(len / k.L, 0, 1);
+        // Tail: verlet chain hanging from the kite's bottom corner.
+        const bx = k.x - Math.sin(k.angle) * k.s;
+        const by = k.y + Math.cos(k.angle) * k.s;
+        k.tail[0].x = bx;
+        k.tail[0].y = by;
+        for (let i = 1; i < k.tail.length; i++) {
+          const p = k.tail[i];
+          const vx = (p.x - p.px) * 0.96;
+          const vy = (p.y - p.py) * 0.96;
+          p.px = p.x;
+          p.py = p.y;
+          p.x += vx + wind * 1600 * dt * dt;
+          p.y += vy + 900 * dt * dt;
+          const q = k.tail[i - 1];
+          const dx = p.x - q.x;
+          const dy = p.y - q.y;
+          const d = Math.hypot(dx, dy) || 1;
+          const seg = k.s * 0.42;
+          p.x = q.x + (dx / d) * seg;
+          p.y = q.y + (dy / d) * seg;
+        }
+      });
+    };
+
+    const drawKites = (t) => {
+      const night = layers.night;
+      kites.forEach((k) => {
+        // String: sags more when slack.
+        const sag = k.L * 0.16 * (1.15 - k.tension) + 8;
+        ctx.strokeStyle = night > 0.5 ? 'rgba(220,226,255,0.22)' : 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(k.ax, k.ay);
+        ctx.quadraticCurveTo((k.ax + k.x) / 2 + sag * 0.4, (k.ay + k.y) / 2 + sag, k.x, k.y);
+        ctx.stroke();
+        // Tail ribbon.
+        ctx.strokeStyle = k.b;
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        k.tail.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+        ctx.stroke();
+        // The changa: a paper diamond in two colours with a bamboo cross.
+        const s = k.s;
+        ctx.save();
+        ctx.translate(k.x, k.y);
+        ctx.rotate(k.angle);
+        const flex = 1 + Math.sin(t * 6 + k.ph) * 0.04;
+        ctx.fillStyle = k.a;
+        ctx.beginPath();
+        ctx.moveTo(0, -s);
+        ctx.lineTo(s * 0.82 * flex, 0);
+        ctx.lineTo(0, s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = k.b;
+        ctx.beginPath();
+        ctx.moveTo(0, -s);
+        ctx.lineTo(-s * 0.82 * flex, 0);
+        ctx.lineTo(0, s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = night > 0.5 ? 'rgba(0,0,0,0.35)' : 'rgba(255,255,255,0.18)';
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.82 * flex, 0);
+        ctx.lineTo(0, s);
+        ctx.lineTo(s * 0.82 * flex, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(40,24,10,0.45)';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(0, -s);
+        ctx.lineTo(0, s);
+        ctx.moveTo(-s * 0.82 * flex, 0);
+        ctx.quadraticCurveTo(0, -s * 0.28, s * 0.82 * flex, 0);
+        ctx.stroke();
+        ctx.restore();
+      });
+    };
+
+    // A linge ping, the bamboo swing raised for Dashain, on the hillside.
+    const drawPing = (t) => {
+      if (W < 640) return;
+      const night = layers.night;
+      const px = W * 0.585;
+      const ground = H * 0.88;
+      const h = H * 0.15;
+      const spread = h * 0.32;
+      ctx.strokeStyle = night > 0.5 ? 'rgba(10,12,22,0.95)' : 'rgba(58,62,52,0.9)';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(px - spread, ground);
+      ctx.lineTo(px, ground - h);
+      ctx.lineTo(px + spread, ground);
+      ctx.moveTo(px - spread * 0.55, ground);
+      ctx.lineTo(px, ground - h);
+      ctx.lineTo(px + spread * 0.55, ground);
+      ctx.stroke();
+      const swing = Math.sin(t * 1.25) * 0.55;
+      const len = h * 0.78;
+      const sx = px + Math.sin(swing) * len;
+      const sy = ground - h + Math.cos(swing) * len;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(px - 2, ground - h + 2);
+      ctx.lineTo(sx - 4, sy);
+      ctx.moveTo(px + 2, ground - h + 2);
+      ctx.lineTo(sx + 4, sy);
+      ctx.stroke();
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(sx - 6, sy);
+      ctx.lineTo(sx + 6, sy);
+      ctx.stroke();
+      // someone on the swing, standing, as you do on a ping
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.beginPath();
+      ctx.arc(sx, sy - 15, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(sx - 1.6, sy - 12.5, 3.2, 12);
+    };
+
+    // ---- per frame ---------------------------------------------------------------
     const resize = () => {
-      const rect = canvas.parentElement.getBoundingClientRect();
-      W = Math.max(1, rect.width);
-      H = Math.max(1, rect.height);
+      W = Math.max(1, canvas.clientWidth);
+      H = Math.max(1, canvas.clientHeight);
       dpr = Math.min(window.devicePixelRatio || 1, W < 768 ? 1.5 : 2);
-      canvas.width = W * dpr;
-      canvas.height = H * dpr;
-      canvas.style.width = `${W}px`;
-      canvas.style.height = `${H}px`;
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      kites = [];
       paintStatic();
       draw(performance.now());
-    };
-
-    const cloudShape = (x, y, w, h, color) => {
-      const g = ctx.createRadialGradient(x, y, 0, x, y, w);
-      g.addColorStop(0, rgbToCss(color, 0.55));
-      g.addColorStop(0.6, rgbToCss(color, 0.2));
-      g.addColorStop(1, rgbToCss(color, 0));
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.ellipse(x, y, w, h * 2.2, 0, 0, Math.PI * 2);
-      ctx.fill();
     };
 
     const draw = (time) => {
       if (!layers) return;
       const t = time / 1000;
-      const { sky, farLayer, midLayer, nearLayer, col, night, festival, weather } = layers;
+      const dt = lastTime ? clamp(t - lastTime, 0, 0.05) : 0.016;
+      lastTime = t;
+      const { sky, farLayer, midLayer, city, col, night, festival, weather } = layers;
       ctx.clearRect(0, 0, W, H);
       ctx.drawImage(sky, 0, 0, W, H);
 
-      // Stars, dimmed by clouds.
+      // Stars, dimmed by clouds and the moon.
       const starVis = night * (1 - (weather?.cloud ?? 0) * 0.85);
       if (starVis > 0.02) {
+        ctx.fillStyle = '#f0f0ff';
         stars.forEach((s) => {
-          const a = starVis * (0.55 + 0.45 * Math.sin(t * s.sp + s.tw));
-          ctx.fillStyle = `rgba(240,240,255,${a})`;
+          ctx.globalAlpha = starVis * (0.55 + 0.45 * Math.sin(t * s.sp + s.tw));
           ctx.beginPath();
           ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
           ctx.fill();
         });
+        ctx.globalAlpha = 1;
+        // Now and then a shooting star.
+        if (!meteor && Math.random() < dt * 0.06 * starVis) meteor = { x: Math.random() * W * 0.8 + W * 0.1, y: Math.random() * H * 0.3, life: 0, dir: Math.random() < 0.5 ? -1 : 1 };
+        if (meteor) {
+          meteor.life += dt;
+          const q = meteor.life / 0.9;
+          const hx = meteor.x + meteor.dir * q * W * 0.18;
+          const hy = meteor.y + q * H * 0.12;
+          const tg = ctx.createLinearGradient(hx, hy, hx - meteor.dir * 80, hy - 50);
+          tg.addColorStop(0, `rgba(255,255,255,${0.9 * (1 - q)})`);
+          tg.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.strokeStyle = tg;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(hx, hy);
+          ctx.lineTo(hx - meteor.dir * 80, hy - 50);
+          ctx.stroke();
+          if (q >= 1) meteor = null;
+        }
       }
 
-      // Clouds behind the far range.
-      const cloudCol = mix(mix(col.mid, [255, 255, 255], 0.55 * col.day + 0.1), col.horizon, 0.25);
+      // Clouds behind the far range, then between the ranges.
+      const cloudAt = (c, speed) => (((c.x + t * c.sp * speed) % 1.4) + 1.4) % 1.4 - 0.2;
       clouds.forEach((c) => {
         if (c.layer !== 0) return;
-        const x = (((c.x + t * c.sp * 0.1) % 1.3) - 0.15) * W;
-        cloudShape(x, c.y * H, c.w * W, c.h * H, cloudCol);
+        ctx.globalAlpha = c.alpha;
+        ctx.drawImage(c.img, cloudAt(c, 0.1) * W, c.y * H, c.w, c.h);
       });
-
+      ctx.globalAlpha = 1;
       ctx.drawImage(farLayer, 0, 0, W, H);
       clouds.forEach((c) => {
         if (c.layer !== 1) return;
-        const x = (((c.x + t * c.sp * 0.14) % 1.3) - 0.15) * W;
-        cloudShape(x, (c.y + 0.2) * H, c.w * W * 1.2, c.h * H, cloudCol);
+        ctx.globalAlpha = c.alpha * 0.8;
+        ctx.drawImage(c.img, cloudAt(c, 0.14) * W, (c.y + 0.24) * H, c.w * 1.2, c.h * 1.1);
       });
-      ctx.drawImage(midLayer, 0, 0, W, H);
+      ctx.globalAlpha = 1;
 
-      // Festival: Dashain kites over the valley.
-      kites.forEach((k) => {
-        const x = k.x * W + Math.sin(t * 0.7 + k.ph) * 18;
-        const y = k.y * H + Math.cos(t * 0.9 + k.ph) * 10;
-        const s = 16 * k.s;
-        ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(x, y + s);
-        ctx.quadraticCurveTo(x + 40, y + H * 0.3, x - 20 + k.x * 40, H * 0.95);
-        ctx.stroke();
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(Math.sin(t * 1.3 + k.ph) * 0.18);
-        ctx.fillStyle = k.hue;
-        ctx.beginPath();
-        ctx.moveTo(0, -s);
-        ctx.lineTo(s * 0.8, 0);
-        ctx.lineTo(0, s);
-        ctx.lineTo(-s * 0.8, 0);
-        ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(0,0,0,0.25)';
-        ctx.beginPath();
-        ctx.moveTo(0, -s);
-        ctx.lineTo(0, s);
-        ctx.moveTo(-s * 0.8, 0);
-        ctx.lineTo(s * 0.8, 0);
-        ctx.stroke();
-        ctx.restore();
-      });
+      // Birds: a loose flock crossing in daylight.
+      if (layers.dayness > 0.4 && !reduce) {
+        if (!birds && Math.random() < dt * 0.025) birds = { t: 0, y: H * (0.2 + Math.random() * 0.25), dir: Math.random() < 0.5 ? 1 : -1, n: 4 + Math.floor(Math.random() * 5) };
+        if (birds) {
+          birds.t += dt;
+          const q = birds.t / 22;
+          ctx.strokeStyle = 'rgba(30,36,44,0.55)';
+          ctx.lineWidth = 1.2;
+          for (let i = 0; i < birds.n; i++) {
+            const bx = (birds.dir > 0 ? -0.05 + q * 1.1 : 1.05 - q * 1.1) * W - birds.dir * i * 16;
+            const by = birds.y + Math.abs(i - birds.n / 2) * 7 + Math.sin(t * 1.5 + i) * 3;
+            const flap = Math.sin(t * 9 + i * 1.7) * 3.5;
+            ctx.beginPath();
+            ctx.moveTo(bx - 5, by - flap);
+            ctx.quadraticCurveTo(bx - 2, by - 1, bx, by);
+            ctx.quadraticCurveTo(bx + 2, by - 1, bx + 5, by - flap);
+            ctx.stroke();
+          }
+          if (q >= 1) birds = null;
+        }
+      }
+
+      ctx.drawImage(midLayer, 0, 0, W, H);
 
       // Holi colour in the air.
       puffs.forEach((p) => {
@@ -290,7 +670,12 @@ export default function SkyCanvas({ onTone }) {
         ctx.fillRect(0, 0, W, H);
       });
 
-      ctx.drawImage(nearLayer, 0, 0, W, H);
+      if (festival === 'kites') drawPing(t);
+      ctx.drawImage(city, 0, 0, W, H);
+      if (festival === 'kites' && kites.length) {
+        if (!reduce) stepKites(t, dt);
+        drawKites(t);
+      }
 
       // Chhath: the sun reflected in a pond at the foot of the hills.
       if (festival === 'sun') {
@@ -304,7 +689,7 @@ export default function SkyCanvas({ onTone }) {
           const yy = py + 6 + i * 6;
           const w = (60 - i * 3) * (1 + 0.15 * Math.sin(t * 2 + i));
           ctx.fillStyle = `rgba(255,190,110,${0.5 - i * 0.03})`;
-          ctx.fillRect(W * 0.5 - w / 2, yy, w, 2);
+          ctx.fillRect(layers.sunX - w / 2, yy, w, 2);
         }
       }
 
@@ -364,23 +749,58 @@ export default function SkyCanvas({ onTone }) {
     };
 
     const loop = (time) => {
+      raf = 0;
+      if (!visible || document.hidden) return;
       raf = requestAnimationFrame(loop);
-      if (!visible) return;
       if (time - lastPaint > 20000) {
         paintStatic();
         lastPaint = time;
       }
       draw(time);
     };
+    const run = () => {
+      if (!reduce && !raf && visible && !document.hidden) {
+        lastTime = 0;
+        raf = requestAnimationFrame(loop);
+      }
+    };
+
+    const onPointer = (e) => {
+      if (!visible || e.pointerType === 'touch') return;
+      const r = canvas.getBoundingClientRect();
+      const x = e.clientX - r.left;
+      const y = e.clientY - r.top;
+      const now = performance.now() / 1000;
+      const dt = Math.max(0.016, now - pointer.t);
+      pointer.vx = (x - pointer.x) / dt;
+      pointer.vy = (y - pointer.y) / dt;
+      pointer.x = x;
+      pointer.y = y;
+      pointer.t = now;
+      pointer.inside = y >= 0 && y <= r.height;
+    };
+    const onPointerLeave = () => {
+      pointer.inside = false;
+    };
 
     resize();
     lastPaint = performance.now();
-    window.addEventListener('resize', resize);
+    let resizeRaf = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(resize);
+    });
+    ro.observe(canvas);
     const io = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;
+      run();
     });
     io.observe(canvas);
-    if (!reduce) raf = requestAnimationFrame(loop);
+    const onVis = () => run();
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('pointermove', onPointer, { passive: true });
+    document.documentElement.addEventListener('pointerleave', onPointerLeave);
+    run();
 
     // Repaint when the theme preference or weather changes.
     const mo = new MutationObserver(() => {
@@ -398,10 +818,14 @@ export default function SkyCanvas({ onTone }) {
 
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener('resize', resize);
+      cancelAnimationFrame(resizeRaf);
+      ro.disconnect();
       io.disconnect();
       mo.disconnect();
       clearInterval(weatherPoll);
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('pointermove', onPointer);
+      document.documentElement.removeEventListener('pointerleave', onPointerLeave);
     };
   }, [onTone]);
 

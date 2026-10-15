@@ -3,23 +3,31 @@
    filter or z-index on .hero itself. */
 .hero {
   position: relative;
-  min-height: 100dvh;
+  min-height: 100svh;
   display: flex;
   overflow: clip;
   --hero-ink: #f5f1e8;
-  --hero-ink-2: rgb(245 241 232 / 0.78);
-  --hero-line: rgb(245 241 232 / 0.28);
+  --hero-ink-2: rgb(245 241 232 / 0.8);
+  --hero-line: rgb(245 241 232 / 0.26);
+  --hero-glass: rgb(12 18 30 / 0.34);
+  --hero-glass-edge: rgb(255 255 255 / 0.16);
+  --hero-shadow: 0 1px 18px rgb(4 8 18 / 0.35);
   color: var(--hero-ink);
 }
 .hero[data-sky='light'] {
-  --hero-ink: #10131b;
-  --hero-ink-2: rgb(16 19 27 / 0.74);
-  --hero-line: rgb(16 19 27 / 0.22);
+  --hero-ink: #0e1218;
+  --hero-ink-2: rgb(14 18 24 / 0.76);
+  --hero-line: rgb(14 18 24 / 0.2);
+  --hero-glass: rgb(255 255 255 / 0.38);
+  --hero-glass-edge: rgb(255 255 255 / 0.6);
+  --hero-shadow: 0 1px 18px rgb(255 255 255 / 0.35);
 }
 
 .sky-canvas {
   position: absolute;
-  inset: 0;
+  inset: -6% 0 0;
+  width: 100%;
+  height: 106%;
   z-index: 0;
   display: block;
 }
@@ -29,55 +37,152 @@
   left: 0;
   right: 0;
   bottom: 0;
-  height: 24vh;
+  height: 22vh;
   z-index: 1;
   pointer-events: none;
-  background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--bg) 70%, transparent) 60%, var(--bg));
+  background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--bg) 72%, transparent) 62%, var(--bg));
 }
 
 .hero-inner {
   position: relative;
   display: grid;
-  grid-template-rows: auto 1fr auto auto;
-  min-height: 100dvh;
-  padding-top: clamp(5.5rem, 10vh, 7.5rem);
-  padding-bottom: clamp(1.25rem, 3vh, 2rem);
+  grid-template-rows: auto 1fr auto;
+  width: 100%;
+  min-height: 100svh;
+  padding-top: clamp(5.25rem, 11vh, 7rem);
+  /* clears the in-flight map instrument fixed in the corner */
+  padding-bottom: clamp(4.5rem, 9vh, 5.5rem);
+  gap: clamp(0.75rem, 2vh, 1.5rem);
 }
 
-.hero-greet {
+/* ---- greeting and festival ------------------------------------------- */
+.hero-top {
   position: relative;
   z-index: var(--z-above-plane);
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+.hero-greet {
+  display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.6rem;
-  font-size: 1.05rem;
+  gap: 0.35rem 0.6rem;
+  font-size: 1rem;
   color: var(--hero-ink-2);
+  text-shadow: var(--hero-shadow);
 }
 .hero-greet .term {
-  font-size: 1.35rem;
+  font-size: 1.3rem;
   font-weight: 400;
   color: var(--hero-ink);
 }
 .hero-greet > span[aria-hidden] {
   opacity: 0.4;
 }
-.hero-festival {
-  margin-left: 0.4rem;
-  padding: 0.25rem 0.7rem;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-size: 0.82rem;
-  font-weight: 600;
+.hero-greet-live {
+  position: relative;
+  padding-left: 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+}
+.hero-greet-live::before {
+  content: '';
+  position: absolute;
+  left: 0.2rem;
+  top: 50%;
+  width: 0.4rem;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.6;
 }
 
-.hero-name {
+.hero-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 40px;
+  padding: 0.4rem 0.9rem 0.4rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--hero-glass-edge);
+  background: var(--hero-glass);
+  backdrop-filter: blur(14px) saturate(1.3);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  color: var(--hero-ink);
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.hero-chip .term {
+  font-weight: 650;
+}
+.hero-chip-soft {
+  font-weight: 500;
+  color: var(--hero-ink-2);
+}
+.hero-chip-detail {
+  display: block;
+  font: 500 0.72rem / 1.3 var(--font-mono);
+  letter-spacing: 0.02em;
+  color: var(--hero-ink-2);
+}
+.hero-chip:not(.hero-chip-dashain) .hero-chip-detail {
+  display: inline;
+  margin-left: 0.35rem;
+}
+/* A little paper kite, tied to the chip. */
+.hero-chip-kite {
+  position: relative;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  transform: rotate(45deg);
+  border-radius: 2px;
+  background:
+    linear-gradient(90deg, transparent 47%, rgb(0 0 0 / 0.25) 47% 53%, transparent 53%),
+    linear-gradient(0deg, transparent 47%, rgb(0 0 0 / 0.25) 47% 53%, transparent 53%),
+    conic-gradient(#e2312f 0 25%, #f2a31b 0 50%, #e2312f 0 75%, #f2a31b 0);
+  animation: hero-kite 3.6s ease-in-out infinite;
+}
+@keyframes hero-kite {
+  50% {
+    transform: rotate(52deg) translate(1px, -2px);
+  }
+}
+.hero-chip-days {
+  display: inline-grid;
+  grid-auto-flow: column;
+  gap: 2px;
   align-self: center;
-  margin: clamp(1rem, 4vh, 3rem) 0;
+}
+.hero-chip-days i {
+  width: 4px;
+  height: 14px;
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--hero-ink) 22%, transparent);
+}
+.hero-chip-days i.is-past {
+  background: var(--accent);
+}
+.hero-chip-days i.is-tika {
+  height: 18px;
+  background: #d9332b;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.5);
+}
+
+/* ---- the name --------------------------------------------------------- */
+.hero-title {
+  align-self: center;
+  display: grid;
+}
+.hero-name {
+  margin: 0;
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: clamp(4.4rem, 16.5vw, 17.5rem);
+  font-size: clamp(4.4rem, 15.2vw, 16.5rem);
   line-height: 0.84;
   letter-spacing: -0.065em;
   font-variation-settings: 'wdth' 88, 'opsz' 96;
@@ -96,49 +201,61 @@
 .hero-line-2 {
   z-index: var(--z-above-plane); /* in front of the plane */
   display: flex;
-  align-items: flex-end;
   justify-content: flex-end;
-  gap: 0.18em;
-  padding-right: 2vw;
+  padding-right: 1.5vw;
 }
 .hero-line-text {
   display: inline-block;
-}
-.hero-line-2 .hero-line-text::first-letter {
-  color: inherit;
 }
 .hero-char {
   display: inline-block;
   will-change: transform;
 }
-.hero-tirhuta {
-  align-self: center;
-  margin-bottom: 0.35em;
-  font-size: 0.16em;
-  letter-spacing: 0;
-  line-height: 1;
+
+/* Shuvam Singh in two more scripts, signed under "Singh.". */
+.hero-scripts {
+  position: relative;
+  z-index: var(--z-above-plane);
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 0.6rem 1.6vw 0 0;
+  font-size: clamp(1rem, 1.5vw, 1.3rem);
+  color: var(--hero-ink-2);
+  text-shadow: var(--hero-shadow);
+}
+.hero-scripts-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
 }
 .hero-tirhuta .term {
   font-family: var(--font-tirhuta);
   font-weight: 400;
-  color: var(--accent);
-  background-size: 0 1.5px;
-}
-.hero-tirhuta .term:hover {
-  background-size: 100% 1.5px;
+  color: var(--hero-ink);
 }
 
-.hero-copy {
+/* ---- bottom: words, actions, live panel -------------------------------- */
+.hero-bottom {
   position: relative;
   z-index: var(--z-above-plane);
   display: grid;
-  gap: 1.5rem;
-  max-width: 34rem;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+  align-items: end;
+  gap: 1.25rem 3rem;
+}
+.hero-copy {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 36rem;
 }
 .hero-sub {
-  font-size: clamp(1.1rem, 1.6vw, 1.4rem);
+  font-size: clamp(1.05rem, 1.45vw, 1.3rem);
   line-height: 1.5;
   color: var(--hero-ink-2);
+  text-shadow: var(--hero-shadow);
 }
 .hero-sub .term {
   color: var(--hero-ink);
@@ -146,64 +263,204 @@
 .hero-ctas {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: 0.65rem;
+}
+.hero-magnet {
+  display: inline-flex;
+}
+.hero-ctas .btn {
+  min-height: 46px;
 }
 .hero-ghost {
   --btn-fg: var(--hero-ink);
   border-color: var(--hero-line);
-  background: color-mix(in oklab, var(--hero-ink) 6%, transparent);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: var(--hero-glass);
+  backdrop-filter: blur(12px) saturate(1.2);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
 }
 .hero-ghost:hover {
   border-color: var(--hero-ink);
 }
 
 .hero-live {
-  position: relative;
-  z-index: var(--z-above-plane);
-  margin-top: clamp(1.5rem, 5vh, 3rem);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.4rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--line);
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  color: var(--ink-2);
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.85rem 1rem 0.9rem;
+  border-radius: 1.1rem;
+  border: 1px solid var(--hero-glass-edge);
+  background: var(--hero-glass);
+  backdrop-filter: blur(16px) saturate(1.3);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  color: var(--hero-ink);
+  box-shadow: 0 18px 40px -24px rgb(0 0 0 / 0.45);
 }
-.hero-live > span {
+.hero-live-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font: 600 0.68rem / 1 var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+html[data-lang='ne'] .hero-live-head,
+html[data-lang='mai'] .hero-live-head {
+  text-transform: none;
+  letter-spacing: 0.03em;
+  font-size: 0.78rem;
+}
+.hero-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e5484d;
+  box-shadow: 0 0 0 0 rgb(229 72 77 / 0.6);
+  animation: hero-live 2s ease-out infinite;
+}
+@keyframes hero-live {
+  70% {
+    box-shadow: 0 0 0 7px rgb(229 72 77 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(229 72 77 / 0);
+  }
+}
+.hero-live-place {
+  margin-left: auto;
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-}
-.hero-live .term {
+  gap: 0.25rem;
   font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--hero-ink-2);
+  text-transform: none;
+}
+.hero-live-grid {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+}
+.hero-live-grid > div {
+  display: grid;
+  grid-template-columns: 4.6rem 1fr;
+  gap: 0.75rem;
+  align-items: baseline;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--hero-line);
+}
+.hero-live-grid dt {
+  font: 500 0.66rem / 1.3 var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--hero-ink-2);
+}
+html[data-lang='ne'] .hero-live-grid dt,
+html[data-lang='mai'] .hero-live-grid dt {
+  text-transform: none;
+  letter-spacing: 0.02em;
+  font-size: 0.76rem;
+}
+.hero-live-grid dd {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.75rem;
+  font: 500 0.84rem / 1.35 var(--font-mono);
+}
+.hero-clock {
+  font-size: 1.05rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.hero-live-sun {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.74rem;
+  color: var(--hero-ink-2);
 }
 .hero-bs {
-  font-size: 0.98rem;
-  margin-left: auto;
+  font-size: 1rem;
+}
+.hero-live-hint {
+  font: 500 0.68rem / 1.3 var(--font-mono);
+  color: var(--hero-ink-2);
+}
+@media (pointer: coarse) {
+  .hero-live-hint {
+    display: none;
+  }
 }
 
+/* ---- tablet and phones ------------------------------------------------- */
+@media (max-width: 1023px) {
+  .hero-bottom {
+    grid-template-columns: 1fr;
+    align-items: start;
+  }
+  .hero-live {
+    max-width: 30rem;
+  }
+}
 @media (max-width: 767px) {
+  .hero-inner {
+    padding-top: 5rem;
+    gap: 0.9rem;
+  }
+  .hero-top {
+    gap: 0.6rem;
+  }
+  .hero-greet {
+    font-size: 0.92rem;
+  }
+  .hero-greet .term {
+    font-size: 1.12rem;
+  }
+  .hero-greet-live {
+    flex-basis: 100%;
+    padding-left: 0;
+  }
+  .hero-greet-live::before {
+    display: none;
+  }
+  .hero-chip {
+    font-size: 0.8rem;
+  }
   .hero-name {
-    font-size: clamp(4rem, 22vw, 7rem);
-    margin: 2rem 0 1.25rem;
+    font-size: clamp(4rem, 23vw, 7.5rem);
   }
   .hero-line-2 {
     justify-content: flex-start;
-    padding-left: 12vw;
+    padding-left: 13vw;
   }
-  .hero-tirhuta {
+  .hero-scripts {
+    justify-self: start;
+    margin: 0.5rem 0 0 13vw;
+    font-size: 1rem;
+  }
+  .hero-ctas .btn {
+    min-height: 44px;
+    padding-inline: 1rem;
+  }
+  .hero-ask {
     display: none;
   }
-  .hero-bs {
-    margin-left: 0;
-  }
   .hero-live {
-    font-size: 0.72rem;
-    gap: 0.35rem 0.9rem;
+    padding: 0.8rem 0.9rem;
+  }
+  .hero-live-grid > div {
+    grid-template-columns: 4rem 1fr;
   }
 }
-.aircraft-hangar{width:min(900px,95vw);max-height:95svh;padding:2rem}.aircraft-hangar>p{color:var(--ink-2);line-height:1.6}.hangar-view{height:clamp(260px,47svh,500px);position:relative;border-radius:1rem;background:radial-gradient(ellipse,#d1decf44,transparent),var(--bg-2);margin:1rem 0;overflow:hidden}.hangar-view canvas{width:100%;height:100%;display:block;touch-action:none}.hangar-controls{display:flex;flex-wrap:wrap;gap:.6rem}.hangar-controls .chip[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}.hangar-view>p{position:absolute;inset:40% 1rem auto;text-align:center}@media(max-width:600px){.aircraft-hangar{padding:1.25rem}.hero-ctas{flex-wrap:wrap}}
-@media(max-height:600px){.hangar-view{height:170px}.aircraft-hangar{padding:1.2rem}.aircraft-hangar>.t-title{font-size:1.8rem}}
+@media (max-height: 880px) and (min-width: 768px) {
+  .hero-name {
+    font-size: clamp(4.4rem, min(15.2vw, 21vh), 15rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-chip-kite,
+  .hero-live-dot {
+    animation: none;
+  }
+}

@@ -1,25 +1,250 @@
-/* Opaque enough for reading, translucent enough to keep the seasonal light.
-   No refraction or liquid distortion. Unsupported browsers retain the tint. */
-:root{--frost-surface:rgba(249,248,245,.88);--frost-edge:rgba(108,124,145,.25);--frost-shadow:0 1px 0 #fff9 inset,0 14px 35px -24px #26374b40;--frost-light:#ffffff42}
-:root[data-theme='day']{--ink-2:#414955;--ink-3:#5c6470}
-:root[data-theme='night']{--frost-surface:rgba(20,29,43,.91);--frost-edge:rgba(183,202,228,.26);--frost-shadow:0 1px 0 #e6f0ff14 inset,0 20px 45px -25px #0009;--frost-light:#d1e6ff0b;--ink-2:#c1c9d5;--ink-3:#a2afbf}
-:root[data-theme='day'][data-contrast='high']{--frost-surface:rgba(253,252,249,.97);--ink-2:#303945;--ink-3:#434d59;--line:rgb(22 24 31 / .24);--frost-edge:rgba(61,77,98,.4)}
-:root[data-theme='night'][data-contrast='high']{--frost-surface:rgba(17,24,36,.97);--ink-2:#e1e7ee;--ink-3:#c8d3df;--line:rgb(236 231 220 / .24);--frost-edge:rgba(183,202,228,.42)}
-.cosmos{--frost-surface:rgba(20,43,34,.86);--frost-edge:rgba(195,225,200,.22);--frost-shadow:0 1px 0 #e1ffee14 inset,0 20px 45px -25px #0009;--frost-light:#c3edcb0a;--ink:#e4eee9;--ink-2:#c5dacf;--ink-3:#a6c9b3}body .cosmos .trait-back{color:#e4eee9}
-html body{background-image:radial-gradient(ellipse at 15% 30%,color-mix(in srgb,var(--accent) 6%,transparent),transparent 55%),radial-gradient(ellipse at 85% 75%,color-mix(in srgb,var(--accent) 5%,transparent),transparent 50%);background-attachment:fixed}
-body :is(.nb-cell,.cabinet-card,.cabinet-story,.jfact,.vivah-card,.tirhuta-card,.motif-card,.now-card,.fest,.life-cell,.journey-entry,.journey-viewer,.stack-inner,.paper-card,.log-card,.lab-panel,.cosmos-panel,.trait-face,.contact-card,.about-stat,.how-step,.window-flight-copy){background:linear-gradient(145deg,var(--frost-light),transparent 65%),var(--frost-surface);border:1px solid var(--frost-edge);box-shadow:var(--frost-shadow);backdrop-filter:blur(18px) saturate(112%);-webkit-backdrop-filter:blur(18px) saturate(112%)}
-body :is(.nb-cell,.cabinet-card,.motif-card,.jfact,.now-card,.life-cell,.fest){transition:box-shadow .3s ease,border-color .3s ease,translate .3s ease}
-@media(hover:hover){body :is(.nb-cell,.cabinet-card,.motif-card,.jfact,.now-card,.life-cell,.fest):hover{translate:0 -3px;border-color:color-mix(in srgb,var(--accent) 38%,var(--frost-edge));box-shadow:var(--frost-shadow),0 14px 32px -25px var(--accent)}}
-body .cabinet-card[aria-pressed='true']{border-color:var(--accent);box-shadow:var(--frost-shadow),0 0 0 2px color-mix(in srgb,var(--accent) 18%,transparent)}
-body .nepal-cabinet{margin:1.25rem 0 3rem}body .cabinet-story{border-left:3px solid var(--accent)}
-body :is(.jfact,.about-stat,.how-step){border-radius:var(--radius-card);padding:1.25rem}
-body .about-stats{gap:1rem;border-top:0}body .about-stat+.about-stat{padding-left:1.25rem;border-left:1px solid var(--frost-edge)}
-body .how-step:not(:last-child)::after{display:none}body .how-steps{gap:1rem}
-body :is(.card,.magic-card,.log-table,.lab-tab,.lab-note,.palette-answer,.palette-results button,.flight-map-toggle,.flight-phase,.flight-map-list){background:linear-gradient(145deg,var(--frost-light),transparent 65%),var(--frost-surface);border-color:var(--frost-edge);box-shadow:var(--frost-shadow);backdrop-filter:blur(18px) saturate(112%);-webkit-backdrop-filter:blur(18px) saturate(112%)}
-body .lab-tab[aria-selected='true']{border-color:var(--accent);background:var(--frost-surface)}
-body :is(.btn-ghost,.chip){background:var(--frost-surface);border:1px solid var(--frost-edge);box-shadow:var(--frost-shadow);backdrop-filter:blur(18px);color:var(--ink)}
-body .btn-ghost:hover{border-color:var(--accent);color:var(--accent-fg)}
-.pill-img .term-art{width:100%;height:100%;padding:2px;color:var(--accent-fg)}.life-spotted .term-art{width:100%;height:100%;color:var(--accent-fg)}
-.footer-release{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.4rem 1.5rem;padding-top:1.25rem;margin-top:1.5rem;border-top:1px solid var(--line);font:10px/1.7 var(--font-mono);color:var(--ink-3);letter-spacing:.04em}
-@media(max-width:600px){body .about-stats{gap:.65rem}body .about-stat{padding:.9rem}.footer-release{justify-content:flex-start}}
-@media(prefers-reduced-motion:reduce){body :is(.nb-cell,.cabinet-card,.motif-card,.jfact,.now-card,.life-cell,.fest){transition:none;translate:none!important}}
+/* ==========================================================================
+   Surfaces
+   --------------------------------------------------------------------------
+   One card language for the whole site. Opaque enough to read, translucent
+   enough to keep the seasonal light behind it. No refraction or liquid
+   distortion; browsers without backdrop-filter keep the tint.
+
+     .surface         frosted card (the default)
+     .surface-raised  same, lifted further, for featured items
+     .surface-ink     dark ink panel that reads well in both themes
+     .surface-quiet   flat tinted well, for nested content
+     .card            alias of .surface kept for older markup
+     .is-interactive  adds the shared hover lift (pointer devices only)
+
+   Section owners: prefer these classes over custom backgrounds. Older
+   section classes adopt the same look through the :where() list at the end,
+   which has zero specificity, so any section rule overrides it cleanly.
+   ========================================================================== */
+
+:root {
+  --frost-surface: rgb(251 250 246 / 0.86);
+  --frost-edge: rgb(31 52 42 / 0.16);
+  --frost-light: rgb(255 255 255 / 0.5);
+  --frost-shadow: 0 1px 0 rgb(255 255 255 / 0.75) inset, 0 18px 40px -26px rgb(38 46 30 / 0.35), 0 2px 6px -3px rgb(38 46 30 / 0.12);
+  --frost-blur: blur(18px) saturate(115%);
+}
+:root[data-theme='night'] {
+  --frost-surface: rgb(19 27 44 / 0.88);
+  --frost-edge: rgb(183 202 228 / 0.18);
+  --frost-light: rgb(209 230 255 / 0.05);
+  --frost-shadow: 0 1px 0 rgb(230 240 255 / 0.07) inset, 0 22px 48px -26px rgb(0 0 0 / 0.75);
+}
+:root[data-theme='day'][data-contrast='high'] {
+  --frost-surface: rgb(253 252 249 / 0.97);
+  --ink-2: #2b332d;
+  --ink-3: #3f4842;
+  --line: rgb(17 21 18 / 0.24);
+  --line-strong: rgb(17 21 18 / 0.4);
+  --frost-edge: rgb(31 52 42 / 0.4);
+}
+:root[data-theme='night'][data-contrast='high'] {
+  --frost-surface: rgb(15 21 34 / 0.97);
+  --ink-2: #e3e8ef;
+  --ink-3: #cad4df;
+  --line: rgb(238 234 223 / 0.24);
+  --line-strong: rgb(238 234 223 / 0.42);
+  --frost-edge: rgb(183 202 228 / 0.42);
+}
+
+/* Kanya's cosmos is always night, whatever the page theme. */
+.cosmos {
+  --frost-surface: rgb(20 43 34 / 0.86);
+  --frost-edge: rgb(195 225 200 / 0.22);
+  --frost-shadow: 0 1px 0 rgb(225 255 238 / 0.08) inset, 0 20px 45px -25px rgb(0 0 0 / 0.6);
+  --frost-light: rgb(195 237 203 / 0.04);
+  --ink: #e4eee9;
+  --ink-2: #c5dacf;
+  --ink-3: #a6c9b3;
+}
+.cosmos .trait-back {
+  color: #e4eee9;
+}
+
+/* ---- primitives -------------------------------------------------------- */
+
+.surface,
+.card,
+.surface-raised {
+  background: linear-gradient(150deg, var(--frost-light), transparent 55%), var(--frost-surface);
+  border: 1px solid var(--frost-edge);
+  border-radius: var(--radius-card);
+  box-shadow: var(--frost-shadow);
+  -webkit-backdrop-filter: var(--frost-blur);
+  backdrop-filter: var(--frost-blur);
+}
+.surface-raised {
+  box-shadow: var(--frost-shadow), var(--shadow-lg);
+}
+.surface-ink {
+  background:
+    radial-gradient(120% 90% at 0% 0%, color-mix(in oklab, var(--accent) 22%, transparent), transparent 60%),
+    linear-gradient(160deg, #18221d, #0d1411);
+  color: #eef2ec;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: var(--radius-card);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.08) inset, var(--shadow-lg);
+  --ink: #eef2ec;
+  --ink-2: #c9d3cc;
+  --ink-3: #a5b2a9;
+  --line: rgb(255 255 255 / 0.12);
+  --line-strong: rgb(255 255 255 / 0.24);
+}
+.surface-quiet {
+  background: color-mix(in oklab, var(--ink) 4%, transparent);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.is-interactive {
+  transition:
+    translate 0.4s var(--ease-out),
+    box-shadow 0.4s var(--ease-out),
+    border-color 0.3s;
+}
+@media (hover: hover) {
+  .is-interactive:hover {
+    translate: 0 -3px;
+    border-color: color-mix(in oklab, var(--accent-fg) 45%, var(--frost-edge));
+    box-shadow: var(--frost-shadow), 0 22px 40px -26px color-mix(in oklab, var(--accent) 70%, transparent);
+  }
+}
+
+/* ---- older section classes adopt the same surface ---------------------- */
+
+:where(
+    .nb-cell,
+    .cabinet-card,
+    .cabinet-story,
+    .jfact,
+    .vivah-card,
+    .tirhuta-card,
+    .motif-card,
+    .now-card,
+    .fest,
+    .life-cell,
+    .stack-inner,
+    .lab-panel,
+    .cosmos-panel,
+    .trait-face,
+    .about-stat,
+    .how-step,
+    .window-flight-copy,
+    .magic-card,
+    .log-table,
+    .lab-tab,
+    .lab-note,
+    .palette-answer,
+    .palette-results button
+  ) {
+  background: linear-gradient(150deg, var(--frost-light), transparent 55%), var(--frost-surface);
+  border: 1px solid var(--frost-edge);
+  box-shadow: var(--frost-shadow);
+  -webkit-backdrop-filter: var(--frost-blur);
+  backdrop-filter: var(--frost-blur);
+}
+:where(.nb-cell, .cabinet-card, .motif-card, .jfact, .now-card, .life-cell, .fest) {
+  transition:
+    translate 0.4s var(--ease-out),
+    box-shadow 0.4s var(--ease-out),
+    border-color 0.3s;
+}
+@media (hover: hover) {
+  :where(.nb-cell, .cabinet-card, .motif-card, .jfact, .now-card, .life-cell, .fest):hover {
+    translate: 0 -3px;
+    border-color: color-mix(in oklab, var(--accent-fg) 45%, var(--frost-edge));
+    box-shadow: var(--frost-shadow), 0 22px 40px -26px color-mix(in oklab, var(--accent) 70%, transparent);
+  }
+}
+:where(.cabinet-card)[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: var(--frost-shadow), 0 0 0 2px color-mix(in oklab, var(--accent) 22%, transparent);
+}
+:where(.lab-tab)[aria-selected='true'] {
+  border-color: var(--accent);
+}
+:where(.cabinet-story) {
+  border-left: 3px solid var(--accent);
+}
+:where(.jfact, .about-stat, .how-step) {
+  border-radius: var(--radius-card);
+  padding: 1.25rem;
+}
+
+/* Ghost buttons and chips are glass too, so they read over photos and sky. */
+:where(.btn-ghost, .chip) {
+  background: var(--frost-surface);
+  border-color: var(--frost-edge);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+:where(.chip)[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* Small art helpers used by Life and the glossary pills. */
+.pill-img .term-art {
+  width: 100%;
+  height: 100%;
+  padding: 2px;
+  color: var(--accent-fg);
+}
+.life-spotted .term-art {
+  width: 100%;
+  height: 100%;
+  color: var(--accent-fg);
+}
+
+/* Build stamp at the very bottom of the footer. */
+.footer-release {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.5rem;
+  padding-top: 1.25rem;
+  margin-top: 1.5rem;
+  border-top: 1px solid var(--line);
+  font: 10px/1.7 var(--font-mono);
+  color: var(--ink-3);
+  letter-spacing: 0.04em;
+}
+
+/* Section layout fixes that used to be global overrides. They stay here,
+   scoped by their section, until the section owners fold them in. */
+.about .about-stats {
+  gap: 1rem;
+  border-top: 0;
+}
+.about .about-stat + .about-stat {
+  padding-left: 1.25rem;
+}
+.about .how-steps {
+  gap: 1rem;
+}
+.about .how-step:not(:last-child)::after {
+  display: none;
+}
+.home .nepal-cabinet {
+  margin: 1.25rem 0 3rem;
+}
+
+@media (max-width: 600px) {
+  .about .about-stats {
+    gap: 0.65rem;
+  }
+  .about .about-stat {
+    padding: 0.9rem;
+  }
+  .footer-release {
+    justify-content: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(.nb-cell, .cabinet-card, .motif-card, .jfact, .now-card, .life-cell, .fest),
+  .is-interactive {
+    transition: none;
+    translate: none !important;
+  }
+}

@@ -1,0 +1,375 @@
+/* In-flight map: compact instrument plus the full flight plan panel. */
+
+.flight-map {
+  position: fixed;
+  z-index: var(--z-flightmap);
+  right: max(var(--gutter), env(safe-area-inset-right, 0px));
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  display: grid;
+  justify-items: end;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+.flight-map > * {
+  pointer-events: auto;
+}
+
+/* ---- the collapsed instrument ----------------------------------------- */
+
+.fm-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.95rem 0.35rem 0.4rem;
+  border-radius: 999px;
+  border: 1px solid var(--frost-edge);
+  background: linear-gradient(150deg, var(--frost-light), transparent 60%), var(--frost-surface);
+  -webkit-backdrop-filter: var(--frost-blur);
+  backdrop-filter: var(--frost-blur);
+  box-shadow: var(--frost-shadow), 0 14px 30px -18px rgb(0 0 0 / 0.35);
+  color: var(--ink);
+  font: 600 0.72rem/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  transition:
+    border-color 0.3s,
+    transform 0.4s var(--ease-out);
+}
+@media (hover: hover) {
+  .fm-toggle:hover {
+    border-color: var(--accent-fg);
+    transform: translateY(-1px);
+  }
+}
+.fm-glyph {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  transform: rotate(var(--fm-pitch, 90deg));
+  transition: transform 0.8s var(--ease-out);
+}
+.flight-map[data-phase='1'] .fm-glyph {
+  --fm-pitch: 90deg;
+}
+.flight-map[data-phase='2'] .fm-glyph {
+  --fm-pitch: 58deg;
+}
+.flight-map:is([data-phase='3'], [data-phase='4'], [data-phase='5']) .fm-glyph {
+  --fm-pitch: 90deg;
+}
+.flight-map[data-phase='6'] .fm-glyph {
+  --fm-pitch: 112deg;
+}
+.flight-map[data-phase='7'] .fm-glyph {
+  --fm-pitch: 104deg;
+}
+.fm-now {
+  display: grid;
+  gap: 0.2rem;
+  text-align: left;
+}
+.fm-now-num {
+  font-size: 0.6rem;
+  color: var(--ink-3);
+}
+.fm-now-code {
+  font-size: 0.78rem;
+}
+.fm-track {
+  position: relative;
+  width: 84px;
+  height: 14px;
+}
+.fm-track::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: var(--line-strong);
+}
+.fm-track i {
+  position: absolute;
+  top: 50%;
+  width: 1px;
+  height: 5px;
+  translate: -0.5px -50%;
+  background: var(--ink-3);
+  opacity: 0.55;
+}
+.fm-track i[data-passed] {
+  background: var(--accent-fg);
+  opacity: 1;
+}
+.fm-track b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% - 1px);
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent-fg);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+.fm-track em {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 7px;
+  height: 7px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: var(--accent-fg);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 25%, transparent);
+}
+.fm-alt {
+  min-width: 4.4rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+/* ---- the open flight plan --------------------------------------------- */
+
+.fm-panel {
+  width: min(360px, calc(100vw - 2 * var(--gutter)));
+  max-height: min(72svh, 640px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1.1rem;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--frost-edge);
+  background: linear-gradient(150deg, var(--frost-light), transparent 50%), var(--frost-surface);
+  -webkit-backdrop-filter: var(--frost-blur);
+  backdrop-filter: var(--frost-blur);
+  box-shadow: var(--frost-shadow), var(--shadow-lg);
+  transform-origin: 100% 100%;
+  animation: fm-open 0.38s var(--ease-out) both;
+  scrollbar-width: thin;
+}
+@keyframes fm-open {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+.fm-head {
+  padding-bottom: 0.9rem;
+  border-bottom: 1px dashed var(--line-strong);
+}
+.fm-route {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font: 600 0.78rem/1 var(--font-mono);
+  letter-spacing: 0.08em;
+  color: var(--ink);
+}
+.fm-route-line {
+  position: relative;
+  flex: 1;
+  height: 1px;
+  background: repeating-linear-gradient(90deg, var(--ink-3) 0 4px, transparent 4px 8px);
+}
+.fm-route-line i {
+  position: absolute;
+  inset: -2px auto -2px 0;
+  width: 6px;
+  border-radius: 50%;
+  background: var(--accent-fg);
+  animation: fm-dot 3.2s var(--ease-in-out) infinite;
+}
+@keyframes fm-dot {
+  to {
+    left: calc(100% - 6px);
+  }
+}
+.fm-tba {
+  color: var(--accent-fg);
+}
+.fm-dest {
+  margin-top: 0.45rem;
+  font-size: 0.78rem;
+  color: var(--ink-3);
+}
+.fm-phase {
+  padding-block: 0.95rem;
+}
+.fm-phase-name {
+  margin-top: 0.4rem;
+  font: 700 1.35rem/1.1 var(--font-display);
+  letter-spacing: -0.03em;
+}
+.fm-phase-line {
+  margin-top: 0.35rem;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.fm-phases {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+  margin-top: 0.85rem;
+  list-style: none;
+  padding: 0;
+}
+.fm-phases li {
+  position: relative;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--line-strong);
+}
+.fm-phases li[data-state='done'] {
+  background: var(--accent-fg);
+  opacity: 0.55;
+}
+.fm-phases li[data-state='now'] {
+  background: var(--accent-fg);
+}
+.fm-phases span {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  font: 500 0.55rem/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  color: var(--ink-3);
+}
+.fm-phases li[data-state='now'] span {
+  color: var(--accent-fg);
+}
+.fm-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0.9rem 0 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.fm-stats div {
+  padding: 0.6rem 0.55rem;
+  min-width: 0;
+}
+.fm-stats div + div {
+  border-left: 1px solid var(--line);
+}
+.fm-stats dt {
+  font: 500 0.58rem/1 var(--font-mono);
+  letter-spacing: 0.1em;
+  color: var(--ink-3);
+}
+.fm-stats dd {
+  margin: 0.35rem 0 0;
+  font: 600 0.8rem/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.fm-list {
+  margin-top: 1rem;
+}
+.fm-list ol {
+  display: grid;
+  gap: 1px;
+  margin-top: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+.fm-list a {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.7rem 3.6rem 1fr auto;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 10px;
+  color: var(--ink-2);
+  text-decoration: none;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+.fm-list a:hover {
+  background: color-mix(in oklab, var(--ink) 6%, transparent);
+  color: var(--ink);
+}
+.fm-num {
+  font: 500 0.66rem/1 var(--font-mono);
+  color: var(--ink-3);
+}
+.fm-code {
+  font: 600 0.7rem/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  color: var(--accent-fg);
+}
+.fm-name {
+  font-size: 0.9rem;
+  font-weight: 550;
+}
+.fm-here {
+  font: 600 0.6rem/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent-ink);
+  background: var(--accent);
+  padding: 0.3rem 0.45rem;
+  border-radius: 999px;
+}
+:root:is([data-lang='ne'], [data-lang='mai']) .fm-here {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.fm-list li[data-state='passed'] .fm-name {
+  color: var(--ink-3);
+}
+.fm-list li[data-state='here'] a {
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
+  color: var(--ink);
+}
+.fm-tip {
+  margin-top: 0.85rem;
+  font-size: 0.74rem;
+  color: var(--ink-3);
+}
+
+@media (max-width: 640px) {
+  .flight-map {
+    right: 0.75rem;
+    bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  }
+  .fm-toggle {
+    gap: 0.5rem;
+    padding-right: 0.75rem;
+  }
+  .fm-track {
+    width: 46px;
+  }
+  .fm-alt {
+    display: none;
+  }
+  .fm-panel {
+    width: calc(100vw - 1.5rem);
+    max-height: 74svh;
+  }
+  .fm-tip {
+    display: none;
+  }
+}
+@media (hover: none) {
+  .fm-tip {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fm-panel,
+  .fm-route-line i {
+    animation: none;
+  }
+}

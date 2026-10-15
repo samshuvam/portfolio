@@ -15,6 +15,8 @@ import Lab from './components/lab/Lab';
 import Arcade from './components/arcade/Arcade';
 import Papers from './components/sections/Papers';
 import Logbook from './components/sections/Logbook';
+import Hangar from './components/hangar/Hangar';
+import Festival from './components/festival/Festival';
 import Journey from './components/journey/Journey';
 import Home from './components/home/Home';
 import Kanya from './components/sections/Kanya';
@@ -77,6 +79,7 @@ export default function App() {
         <FlowPath />
         <Hero />
         <About />
+        <Festival />
         <Work />
         <Lab />
         <Arcade />
@@ -84,6 +87,7 @@ export default function App() {
           <Papers />
         </FogReveal>
         <Logbook />
+        <Hangar />
         <WindowView />
         <Journey />
         <Panorama />

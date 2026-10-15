@@ -32,7 +32,7 @@ This records the previous revision. The flight and airport rows are superseded b
 
 ## References and assets
 
-The user's three root reference images remain preserved. Nepal mural provenance is recorded in public/models/livery-artwork.json. Generated milestone illustrations are contextual scenes, not claims of documentary photographs of Shuvam's life.
+The user's three root reference images remain preserved. Nepal mural provenance is recorded in public/models/livery-artwork.json; the mural itself and the other build inputs live in assets-src/ (not deployed). Generated milestone illustrations are contextual scenes, not claims of documentary photographs of Shuvam's life.
 
 Janaki notes: [Nepal Tourism Board](https://ntb.gov.np/en/janaki-mandir--janakpur--dhanusha).
 Aircraft: [amvlab/aircraft-models](https://github.com/amvlab/aircraft-models), CC BY 4.0; licence retained in public/models.

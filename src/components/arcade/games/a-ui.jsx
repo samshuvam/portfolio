@@ -19,7 +19,9 @@ export function Overlay({ kicker, title, children, actions, tone = 'default' }) 
     <div ref={ref} className="ag-overlay" data-tone={tone} role="group" aria-label={typeof title === 'string' ? title : undefined}>
       <div className="ag-overlay-card">
         {kicker && <p className="ag-kicker">{kicker}</p>}
-        <h3 className="ag-title">{title}</h3>
+        <h3 className="ag-title" data-motion-title="own">
+          {title}
+        </h3>
         {children}
         {actions && <div className="ag-actions">{actions}</div>}
       </div>

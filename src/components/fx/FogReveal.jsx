@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { gsap, ScrollTrigger, reducedMotion } from '../../lib/motion';
+import { gsap, ScrollTrigger, reducedMotion, scrollState } from '../../lib/motion';
+import { getState } from '../../lib/store';
 import { planeBus } from '../../three/planeBus';
 import { findEgg } from '../../lib/eggs';
 import './fog.css';
@@ -49,14 +50,18 @@ const PALETTES = {
   cloud: { base: [32, 39, 74], baseA: 0.6, low: [14, 18, 42], high: [196, 204, 230], wisp: [150, 160, 198] },
 };
 
-// Three alternating passes across the scroll progress: [from, to], direction
-// (1 = left to right) and preferred height (viewport fraction).
+// Three alternating passes across the timed sweep: [from, to] as fractions
+// of SWEEP, direction (1 = left to right) and preferred height (viewport
+// fraction).
 const PASSES = [
-  { a: 0.04, b: 0.32, dir: 1, y: 0.7 },
-  { a: 0.36, b: 0.64, dir: -1, y: 0.4 },
-  { a: 0.68, b: 0.94, dir: 1, y: 0.6 },
+  { a: 0, b: 0.3, dir: 1, y: 0.68 },
+  { a: 0.35, b: 0.65, dir: -1, y: 0.42 },
+  { a: 0.7, b: 1, dir: 1, y: 0.6 },
 ];
-const DISSOLVE = 1.5; // seconds
+const SWEEP = 3.3; // seconds for all three passes
+const DISSOLVE = 0.9; // seconds for the rest of the fog to go
+const QUICK = 0.55; // deep links, fast scrolling, a busy plane
+const FAST_SCROLL = 2600; // px/s
 
 function mulberry32(seed) {
   let a = seed;
@@ -217,12 +222,10 @@ export default function FogReveal({ variant = 'smog', children }) {
       drawn: false,
       phase: 'fog', // 'fog' | 'dissolve' | 'done'
       engaged: false,
-      progress: 0,
-      lo: 1,
-      hi: 0,
       strokes: 0,
-      span: 1,
       dissolveStart: 0,
+      dissolveFor: DISSOLVE,
+      seqStart: 0,
       prev: null,
       wake: [],
       curls: [],
@@ -493,31 +496,56 @@ export default function FogReveal({ variant = 'smog', children }) {
     };
 
     // ---- the plane -------------------------------------------------------------
-    const applySweep = () => {
-      const p = S.progress;
-      const k = p < 0.34 ? 0 : p < 0.66 ? 1 : 2;
+    // The sweep is timed, not scrubbed: once the section arrives the plane
+    // makes its passes in SWEEP seconds whatever the reader does, then the
+    // rest of the fog dissolves. Content is never under fog for longer.
+    const applySweep = (now) => {
+      const q = clamp((now - S.seqStart) / SWEEP, 0, 1);
+      let k = PASSES.findIndex((p) => q < p.b);
+      if (k < 0) k = PASSES.length - 1;
       const pass = PASSES[k];
       const vh = window.innerHeight || 1;
-      const span = S.span / vh;
-      const mid = (pass.a + pass.b) / 2;
-      // Keep each pass over the section: its top and bottom as viewport
-      // fractions halfway through the pass (start is 'top 75%').
-      const top = wrap.getBoundingClientRect().top / vh;
-      const bottom = top + wrap.offsetHeight / vh;
+      const rect = wrap.getBoundingClientRect();
+      const top = rect.top / vh;
+      const bottom = rect.bottom / vh;
       const y = clamp(Math.max(top + 0.12, Math.min(bottom - 0.12, pass.y)), 0.14, 0.86);
       if (k !== sweep.pass) S.prev = null;
       sweep.pass = k;
       sweep.dir = pass.dir;
       sweep.y = y;
-      sweep.progress = clamp((p - pass.a) / (pass.b - pass.a), 0, 1);
+      sweep.progress = smoothstep(pass.a, pass.b, q);
       planeBus.sweep = sweep;
+      return q;
+    };
+    const hashInside = () => {
+      try {
+        const target = decodeURIComponent(location.hash.slice(1));
+        return !!target && !!wrap.querySelector(`[id="${CSS.escape(target)}"]`);
+      } catch {
+        return false;
+      }
     };
     const engage = () => {
-      if (S.phase !== 'fog') return;
+      if (S.phase !== 'fog' || S.engaged) return;
+      const vh = window.innerHeight || 1;
+      const rect = wrap.getBoundingClientRect();
+      // Arrived deep inside (a link, a jump, a fling), the plane busy
+      // elsewhere, or the intro still running: no show, just clear it.
+      const fast = Math.abs(scrollState.velocity || 0) > FAST_SCROLL;
+      const busy = (planeBus.sweep && planeBus.sweep.owner !== id) || !!planeBus.landingPose || getState().intro !== 'done';
+      if (rect.top < vh * 0.3 || hashInside() || fast || busy) {
+        quickClear();
+        return;
+      }
       sweeping.add(id);
       planeBus.aboveContent = true;
       S.engaged = true;
-      applySweep();
+      S.seqStart = performance.now() / 1000;
+      applySweep(S.seqStart);
+      start();
+      clearTimeout(capTimer);
+      // A background tab pauses requestAnimationFrame: a timer guarantees it.
+      capTimer = setTimeout(finish, (SWEEP + DISSOLVE) * 1000 + 900);
     };
     const release = () => {
       if (planeBus.sweep && planeBus.sweep.owner === id) planeBus.sweep = null;
@@ -535,12 +563,20 @@ export default function FogReveal({ variant = 'smog', children }) {
       if (!S.W) sizeCanvas();
       ensureTexture();
       const rect = wrap.getBoundingClientRect();
-      if(S.engaged&&S.phase==='fog'){S.progress=Math.min(1,S.progress+dt/10);applySweep();if(S.progress>=1)complete();}
+      if (S.engaged && S.phase === 'fog') {
+        // A fling mid-sweep: stop the show and clear.
+        if (Math.abs(scrollState.velocity || 0) > FAST_SCROLL * 1.4) {
+          quickClear();
+          return;
+        }
+        const q = applySweep(now);
+        if (q >= 1) complete();
+      }
       if (S.phase === 'fog' && S.engaged && planeBus.sweep === sweep) erase(rect);
       else S.prev = null;
 
       if (S.phase === 'dissolve') {
-        const d = (now - S.dissolveStart) / DISSOLVE;
+        const d = (now - S.dissolveStart) / S.dissolveFor;
         // Erode what is left in and around the viewport with growing holes.
         const res = S.res;
         const top = clamp(-rect.top * res, 0, S.H);
@@ -556,13 +592,13 @@ export default function FogReveal({ variant = 'smog', children }) {
               r: 30 * res,
               g: (90 + Math.random() * 120) * res,
               life: 0,
-              max: 0.8 + Math.random() * 0.5,
-              a: 0.14,
+              max: 0.6 + Math.random() * 0.4,
+              a: 0.16,
               spin: (Math.random() - 0.5) * 2,
             });
           }
         }
-        canvas.style.opacity = String(1 - smoothstep(0.2, 1, d));
+        canvas.style.opacity = String(1 - smoothstep(0.1, 1, d));
         if (d >= 1) {
           finish();
           return;
@@ -573,23 +609,24 @@ export default function FogReveal({ variant = 'smog', children }) {
       if (onScreen || !S.drawn) draw(now, dt);
     };
 
-    const start = () => {
+    let trig = null;
+    let capTimer = 0;
+    function start() {
       if (S.running || S.phase === 'done') return;
       S.running = true;
       S.last = 0;
       gsap.ticker.add(frame);
-    };
-    const stop = () => {
+    }
+    function stop() {
       if (!S.running) return;
       S.running = false;
       gsap.ticker.remove(frame);
-    };
-
-    let trig = null;
-    const finish = () => {
+    }
+    function finish() {
       if (S.phase === 'done') return;
       const earned = S.strokes > 24;
       S.phase = 'done';
+      clearTimeout(capTimer);
       release();
       stop();
       trig?.kill();
@@ -598,39 +635,40 @@ export default function FogReveal({ variant = 'smog', children }) {
       S.curls.length = 0;
       if (earned) findEgg('fog');
       setCleared(true);
-    };
-    const complete = () => {
-      if (S.phase !== 'fog') return;
+    }
+    function dissolve(seconds) {
+      if (S.phase === 'done') return;
+      if (S.phase === 'dissolve') {
+        S.dissolveFor = Math.min(S.dissolveFor, seconds);
+        return;
+      }
       S.phase = 'dissolve';
       S.dissolveStart = performance.now() / 1000;
+      S.dissolveFor = seconds;
       release();
-      if (S.near) start();
+      clearTimeout(capTimer);
+      capTimer = setTimeout(finish, seconds * 1000 + 600);
+      if (S.near && !document.hidden) start();
       else finish();
-    };
+    }
+    function complete() {
+      dissolve(DISSOLVE);
+    }
+    function quickClear() {
+      dissolve(QUICK);
+    }
 
     trig = ScrollTrigger.create({
       trigger: wrap,
-      start: 'top 75%',
-      end: () => {
-        const vh = window.innerHeight;
-        return `+=${Math.round(clamp(vh * 0.75 + wrap.offsetHeight * 0.35, vh * 0.9, vh * 1.8))}`;
-      },
+      start: 'top 72%',
+      end: 'bottom top',
       invalidateOnRefresh: true,
-      onToggle: (self) => {
-        if (S.phase !== 'fog') return;
-
-        S.span = Math.max(1, self.end - self.start);
-        if (self.isActive) {
-          S.lo = self.progress;
-          S.hi = self.progress;
-          engage();
-        } else release();
+      onEnter: engage,
+      onUpdate: (self) => {
+        if (self.isActive && S.phase === 'fog' && !S.engaged) engage();
       },
-      onUpdate: (self) => {if(self.isActive&&!S.engaged&&S.phase==='fog')engage();},
-      onLeave: () => complete(),
-      onLeaveBack: () => {
-        if (S.hi - S.lo > 0.85) complete();
-      },
+      onEnterBack: quickClear,
+      onLeave: quickClear,
     });
 
     // A callback may already have finished it during create().
@@ -639,17 +677,22 @@ export default function FogReveal({ variant = 'smog', children }) {
       trig = null;
     }
 
-    // Run only near the viewport.
+    // Run only near the viewport. Leaving it mid-show clears it for good.
     const io = new IntersectionObserver(
       ([entry]) => {
         S.near = entry.isIntersecting;
         if (S.near) start();
-        else if (S.phase === 'dissolve') finish();
+        else if (S.phase === 'dissolve' || S.engaged) finish();
         else stop();
       },
       { rootMargin: '60% 0px 60% 0px' },
     );
     io.observe(wrap);
+
+    const onHidden = () => {
+      if (document.hidden && (S.engaged || S.phase === 'dissolve')) finish();
+    };
+    document.addEventListener('visibilitychange', onHidden);
 
     let sizeRaf = 0;
     const ro = new ResizeObserver(() => {
@@ -680,8 +723,10 @@ export default function FogReveal({ variant = 'smog', children }) {
       ro.disconnect();
       bodyRO.disconnect();
       mo.disconnect();
+      document.removeEventListener('visibilitychange', onHidden);
       cancelAnimationFrame(sizeRaf);
       clearTimeout(refreshTimer);
+      clearTimeout(capTimer);
       trig?.kill();
       trig = null;
       release();

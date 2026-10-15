@@ -5,7 +5,7 @@ import json,struct,re,io
 from pathlib import Path
 import numpy as np
 from PIL import Image
-root=Path(__file__).resolve().parents[1];source=root/'public/models/cabin-source'
+root=Path(__file__).resolve().parents[1];source=root/'assets-src/cabin-source'
 text=(source/'seating.ac').read_text();g={'asset':{'version':'2.0','generator':'FlightGear AC3D conversion','extras':{'source':'franck-vmd/Boeing-777-Flightgear','license':'GPL-2.0','changes':'coordinate centering, triangulation and glTF material conversion'}},'scene':0,'scenes':[{'nodes':[]}],'nodes':[],'meshes':[],'materials':[],'textures':[],'images':[],'samplers':[{'magFilter':9729,'minFilter':9987,'wrapS':10497,'wrapT':10497}],'buffers':[{'byteLength':0}],'bufferViews':[],'accessors':[]}
 binary=bytearray()
 def view(data,target=None):

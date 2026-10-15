@@ -1,25 +1,22 @@
 import ThemeSync from '../../components/ThemeSync';
 import Toasts from '../../components/layout/Toasts';
 import Arcade from '../../components/arcade/Arcade';
+import { resetArcade } from '../../components/arcade/scores';
 import { useStore, setState } from '../../lib/store';
 import { setLang, LANGS } from '../../i18n';
 import '../../styles/layout.css';
 
 // Dev preview: http://localhost:3000/?lab=arcade
-// Language, theme and sound switches, plus a reset for best scores and the
-// games-played list. Scroll the console off screen to check the pause.
+// Language, theme and sound switches, plus a reset for the high-score board
+// and the games-played list. Add ?at=2026-11-20 to see it outside Dashain.
+// Scroll the console off screen to check the pause.
 export default function ArcadeLab() {
   const lang = useStore((s) => s.lang);
   const theme = useStore((s) => s.themePref);
   const sound = useStore((s) => s.sound);
   const project = useStore((s) => s.project);
   const reset = () => {
-    try {
-      localStorage.removeItem('ss-arcade-best');
-      localStorage.removeItem('ss-arcade-played');
-    } catch {
-      /* ignore */
-    }
+    resetArcade();
     window.location.reload();
   };
   return (

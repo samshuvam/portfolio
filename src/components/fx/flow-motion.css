@@ -1,14 +1,233 @@
-:root{--route-fern:#26734d;--route-olive:#758226;--route-teal:#237c7a;--ornament-ink:#346449;--ornament-line:rgba(43,105,73,.35)}
-:root[data-theme='night']{--route-fern:#80bc8a;--route-olive:#c0c77b;--route-teal:#72c4b5;--ornament-ink:#b1d3b1;--ornament-line:rgba(155,207,173,.38)}
-#main{position:relative}.world-trace{position:absolute;inset:0;width:100%;height:100%;z-index:0;overflow:visible;pointer-events:none}.world-trace path{fill:none;vector-effect:non-scaling-stroke}.trace-halo{stroke:url(#trace-ink);stroke-width:75;opacity:.035}.trace-spine{stroke:url(#trace-ink);stroke-width:1.5;opacity:.24}.trace-written{stroke:url(#trace-ink);stroke-width:3;opacity:.55}.trace-dashes{stroke:var(--route-teal);stroke-width:1;stroke-dasharray:3 24;opacity:.23}
-.motion-heading{position:relative}.motion-heading.is-written{animation:heading-unfold 1.15s cubic-bezier(.16,1,.3,1) both;animation-delay:var(--heading-delay,0ms)}
-@keyframes heading-unfold{from{translate:0 28px;clip-path:inset(0 0 95% 0);filter:blur(6px)}to{translate:0 0;clip-path:inset(-25% -5% -25% -5%);filter:blur(0)}}
-.motion-surface.is-revealed{animation:surface-arrive 1.2s cubic-bezier(.16,1,.3,1) both;animation-delay:var(--reveal-delay,0ms)}
-@keyframes surface-arrive{from{translate:0 38px;rotate:1deg;filter:blur(3px)}to{translate:0 0;rotate:0deg;filter:blur(0)}}
-body .nb-cell{border-color:var(--ornament-line);box-shadow:inset 0 1px 0 var(--frost-edge),0 18px 45px -30px var(--route-fern);transition:box-shadow .5s,border-color .4s,translate .5s}body .nb-cell:hover{border-color:var(--route-teal);box-shadow:inset 0 1px 0 var(--frost-edge),0 24px 50px -28px var(--route-fern);translate:0 -5px}
-body :is(.map-land,.map-arc,.map-south){stroke:var(--ornament-ink)}body :is(.motif-icon,.mandir-drawing,.band){color:var(--ornament-ink)}
-@media(prefers-reduced-motion:reduce){.motion-heading.is-written,.motion-surface.is-revealed{animation:none}.trace-dashes{display:none}}@media(max-width:767px){.trace-halo{stroke-width:38}.trace-spine{opacity:.32}.trace-written{stroke-width:2}}
-.sec-head,.about-copy,.fin-head{position:relative}.waypoint-beacon{position:absolute;left:0;top:-2rem;display:flex;align-items:center;gap:.5rem;color:var(--ornament-ink);font:9px var(--font-mono);letter-spacing:.09em;pointer-events:none;white-space:nowrap}.waypoint-beacon i{font-style:normal;color:var(--route-olive)}.waypoint-beacon svg{filter:drop-shadow(0 0 8px color-mix(in srgb,var(--route-fern) 15%,transparent))}.cosmos .waypoint-beacon{color:#b8dcc3}.is-revealed .waypoint-beacon svg{animation:waypoint-spin 1.5s cubic-bezier(.2,.7,.1,1) both}@keyframes waypoint-spin{from{rotate:-180deg;scale:.4}to{rotate:0deg;scale:1}}.archive::before{content:'GATE WORKS / ADDITIONAL DEPARTURES';display:block;margin-bottom:1rem;color:var(--ornament-ink);font:9px var(--font-mono);letter-spacing:.16em}.paper-card::after{content:'PAPER / CLEARED FOR PRESENTATION';display:block;position:absolute;right:1.3rem;bottom:1.3rem;font:8px var(--font-mono);color:var(--accent-fg);letter-spacing:.08em;opacity:.7}.paper-card{position:relative}
-@media(prefers-reduced-motion:reduce){.is-revealed .waypoint-beacon svg{animation:none}}
+/* ==========================================================================
+   Route line, waypoint beacons and the global reveal system (FlowPath.jsx).
+   ========================================================================== */
 
-body :is(.work,.logbook,.lab,.life,.home,.wow,.now,.contact){background-color:transparent}
+:root {
+  --route-fern: #26734d;
+  --route-olive: #758226;
+  --route-teal: #237c7a;
+  --ornament-ink: #346449;
+  --ornament-line: rgb(43 105 73 / 0.35);
+}
+:root[data-theme='night'] {
+  --route-fern: #80bc8a;
+  --route-olive: #c0c77b;
+  --route-teal: #72c4b5;
+  --ornament-ink: #b1d3b1;
+  --ornament-line: rgb(155 207 173 / 0.38);
+}
+
+#main {
+  position: relative;
+}
+
+/* Sections stay transparent so the route and the page light show through. */
+main > :is(.work, .logbook, .lab, .life, .home, .wow, .now, .contact) {
+  background-color: transparent;
+}
+
+/* ---- the route --------------------------------------------------------- */
+
+.world-trace {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.world-trace path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.trace-halo {
+  stroke: url(#trace-ink);
+  stroke-width: 16;
+  opacity: 0.05;
+}
+.trace-spine {
+  stroke: var(--ink-3);
+  stroke-width: 1;
+  stroke-dasharray: 2 7;
+  opacity: 0.38;
+}
+.trace-written {
+  stroke: url(#trace-ink);
+  stroke-width: 2.4;
+  opacity: 0.8;
+}
+.trace-node path {
+  fill: var(--bg);
+  stroke: var(--ink-3);
+  stroke-width: 1;
+  transition:
+    fill 0.4s,
+    stroke 0.4s;
+}
+.trace-node.is-passed path {
+  fill: var(--route-fern);
+  stroke: var(--route-fern);
+}
+.trace-head circle:first-child {
+  fill: var(--route-fern);
+}
+.trace-head circle:last-child {
+  fill: none;
+  stroke: var(--route-fern);
+  stroke-width: 1;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: trace-ping 2.4s var(--ease-out) infinite;
+}
+@keyframes trace-ping {
+  from {
+    opacity: 0.8;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+@media (max-width: 767px) {
+  .trace-halo {
+    stroke-width: 10;
+  }
+  .trace-written {
+    stroke-width: 1.8;
+    opacity: 0.6;
+  }
+  .trace-spine {
+    opacity: 0.26;
+  }
+}
+
+/* ---- waypoint beacons (chapter markers above each section head) -------- */
+
+.sec-head,
+.about-copy,
+.fin-head {
+  position: relative;
+}
+.waypoint-beacon {
+  position: absolute;
+  left: 0;
+  top: -2.1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--ornament-ink);
+  font: 500 0.66rem/1 var(--font-mono);
+  letter-spacing: 0.1em;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.waypoint-beacon--edge {
+  top: clamp(1.25rem, 3vw, 2rem);
+  left: max(var(--gutter), calc((100% - 1400px) / 2 + var(--gutter)));
+  z-index: 2;
+}
+.wb-mark {
+  flex-shrink: 0;
+  transition: rotate 0.9s var(--ease-out);
+}
+.wb-num {
+  color: var(--ink-3);
+}
+.wb-code {
+  font-weight: 600;
+}
+.wb-line {
+  width: clamp(2.5rem, 6vw, 5rem);
+  height: 1px;
+  background: currentColor;
+  opacity: 0.45;
+  transform-origin: 0 50%;
+}
+.wb-phase {
+  color: var(--ink-3);
+  letter-spacing: 0.06em;
+}
+:root:is([data-lang='ne'], [data-lang='mai']) .wb-phase {
+  letter-spacing: 0;
+}
+.cosmos .waypoint-beacon {
+  color: #b8dcc3;
+}
+.waypoint-beacon.reveal-pending .wb-mark {
+  rotate: -90deg;
+}
+.waypoint-beacon.reveal-pending .wb-line {
+  transform: scaleX(0);
+}
+.waypoint-beacon .wb-line {
+  transition: transform 0.9s var(--ease-out) 0.1s;
+}
+@media (max-width: 520px) {
+  .wb-phase,
+  .wb-line {
+    display: none;
+  }
+}
+
+/* ---- reveals ------------------------------------------------------------
+   JS marks only elements that start below the viewport as pending, so
+   nothing is hidden if scripts fail, and every reveal is short (under
+   0.8 s) and ends with no leftover filter, clip or transform. */
+
+.reveal-pending {
+  opacity: 0;
+}
+.waypoint-beacon.reveal-pending {
+  opacity: 1;
+}
+.reveal-in {
+  animation: reveal-rise 0.7s var(--ease-out) backwards;
+  animation-delay: var(--reveal-delay, 0ms);
+}
+.motion-heading.reveal-in {
+  animation-name: heading-rise;
+  animation-duration: 0.78s;
+}
+.reveal-done {
+  animation: none;
+}
+@keyframes reveal-rise {
+  from {
+    opacity: 0;
+    translate: 0 26px;
+  }
+}
+@keyframes heading-rise {
+  from {
+    opacity: 0;
+    translate: 0 0.42em;
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(-0.5em -0.5em -0.5em -0.5em);
+  }
+}
+
+/* ---- ornament colours used by Home and Janaki Mandir ------------------- */
+
+body :is(.map-land, .map-arc, .map-south) {
+  stroke: var(--ornament-ink);
+}
+body :is(.motif-icon, .mandir-drawing, .band) {
+  color: var(--ornament-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-pending {
+    opacity: 1;
+  }
+  .reveal-in {
+    animation: none;
+  }
+  .trace-head circle:last-child {
+    animation: none;
+  }
+}

@@ -1,0 +1,41 @@
+/* Particles and floating scores from juice.js. */
+.jc-particle {
+  position: absolute;
+  z-index: 6;
+  border-radius: 999px;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+.jc-particle[data-shape='paper'] {
+  border-radius: 1px;
+}
+.jc-particle[data-shape='star'] {
+  border-radius: 0;
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+}
+.jc-float {
+  position: absolute;
+  z-index: 7;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--bg);
+  font: 700 0.82rem/1.2 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 6px 14px -6px rgb(0 0 0 / 0.5);
+}
+.jc-float[data-tone='good'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.jc-float[data-tone='bad'] {
+  background: #c2410c;
+  color: #fff;
+}
+.jc-float[data-tone='gold'] {
+  background: linear-gradient(135deg, #ffd25e, #f08a24);
+  color: #3b1a06;
+}

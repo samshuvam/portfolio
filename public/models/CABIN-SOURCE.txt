@@ -1,0 +1,8 @@
+cabin-first-class.glb is derived from the FlightGear first-class seating model
+by franck-vmd (https://github.com/franck-vmd/Boeing-777-Flightgear,
+777-VMD/Models/Seating), licensed under the GNU GPL version 2
+(see LICENSE-cabin-GPL.txt).
+
+The original mesh, textures and the conversion script are published in the
+site's source repository: assets-src/cabin-source/ and scripts/build-cabin.py
+(https://github.com/samshuvam).

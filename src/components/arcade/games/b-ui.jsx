@@ -45,7 +45,9 @@ export function Panel({ kicker, title, children, primary, secondary, tone }) {
     <div ref={ref} className="bx-overlay" data-tone={tone || undefined}>
       <div className="bx-card" role="group" aria-label={typeof title === 'string' ? title : undefined}>
         {kicker && <p className="bx-kicker">{kicker}</p>}
-        <h3 className="bx-title">{title}</h3>
+        <h3 className="bx-title" data-motion-title="own">
+          {title}
+        </h3>
         {children}
         <div className="bx-actions">
           {primary && (

@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 root = Path(__file__).resolve().parents[1]
 (root / 'qa').mkdir(exist_ok=True)
-data = (root / 'public/models/a350-original.glb').read_bytes()
+data = (root / 'assets-src/a350-original.glb').read_bytes()
 length = struct.unpack_from('<I', data, 12)[0]
 gltf = json.loads(data[20:20 + length])
 binary = data[28 + length:]
@@ -42,7 +42,7 @@ position = accessor(0, '<f4', 3)
 uv = accessor(2, '<f4', 2) * size
 indices = accessor(3, '<u2', 1).reshape(-1, 3)
 fin_mask = np.zeros((size,size),dtype=bool)
-side_art = np.array(Image.open(root/'public/models/suvmith-side-paint.png').convert('RGB'))
+side_art = np.array(Image.open(root/'assets-src/suvmith-side-paint.png').convert('RGB'))
 art_h,art_w = side_art.shape[:2]
 brand = Image.new('RGB',(1000,250),'#f5f7f1')
 brand_draw = ImageDraw.Draw(brand)

@@ -5,6 +5,8 @@ import { localDigits, useLang, useT } from '../../../i18n';
 import { sound } from '../../../lib/sound';
 import { reducedMotion } from '../../../lib/motion';
 import { claimKey, gameOverJoke, isCoarse, isButtonActivation, rand, useLatest, useLoop } from './a-kit';
+import { burst, centerIn, floatText, shake } from './juice';
+import { sfx } from '../sfx';
 import { Overlay, Pips, Stat } from './a-ui';
 import './a-games.css';
 
@@ -25,9 +27,16 @@ const SPARK = 40;
 
 const retention = (c, gt) => Math.exp(-(gt - c.last) / c.S);
 
+// A picture for every memory (and every bit of noise), in label order.
+const ICON = {
+  m1: '🎂', m2: '🔌', m3: '🥟', m4: '📶', m5: '📱', m6: '📝', m7: '🛬', m8: '🛫', m9: '🌅', m10: '✈️',
+  m11: '🚌', m12: '🐛', m13: '🫙', m14: '⏰', m15: '🪁', m16: '🤝', m17: '🍛', m18: '🏍️', m19: '📄', m20: '🌿',
+  n1: '📻', n2: '🔢', n3: '📞', n4: '🐸', n5: '🎵', n6: '📯', n7: '🔑', n8: '🪧',
+};
+
 const newSim = () => ({ gt: 0, dayT: 0, day: 1, night: 0, spawnT: 0.5, cards: [], score: 0, forgotten: 0, recalls: 0, nextId: 1, sampleT: 0, samples: [], over: false });
 
-export default function MemoryKeeper({ active = true, onScore }) {
+export default function MemoryKeeper({ active = true, onScore, onOver }) {
   const t = useT(dict);
   const lang = useLang();
   const [phase, setPhase] = useState('start');
@@ -48,6 +57,7 @@ export default function MemoryKeeper({ active = true, onScore }) {
   const tRef = useLatest(t);
   const langRef = useLatest(lang);
   const scoreRef = useLatest(onScore);
+  const overRef = useLatest(onOver);
 
   const rows = cols === 3 ? 4 : 3;
 
@@ -60,6 +70,30 @@ export default function MemoryKeeper({ active = true, onScore }) {
   }, []);
 
   useEffect(() => () => clearTimeout(msgTimer.current), []);
+
+  // A forgotten memory leaves a ghost that blurs away where it stood.
+  const dissolve = (el) => {
+    const board = boardRef.current;
+    if (!el || !board || reduce.current || !el.animate) return;
+    const at = el.getBoundingClientRect();
+    const b = board.getBoundingClientRect();
+    const ghost = el.cloneNode(true);
+    ghost.removeAttribute('id');
+    ghost.disabled = true;
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.classList.add('mk-ghost');
+    Object.assign(ghost.style, { position: 'absolute', left: `${at.left - b.left}px`, top: `${at.top - b.top}px`, width: `${at.width}px`, height: `${at.height}px`, gridColumn: 'auto', gridRow: 'auto' });
+    board.appendChild(ghost);
+    const anim = ghost.animate(
+      [
+        { opacity: 0.5, filter: 'blur(0) grayscale(0.6)', transform: 'scale(1)' },
+        { opacity: 0, filter: 'blur(8px) grayscale(1)', transform: 'scale(0.86) translateY(8px)' },
+      ],
+      { duration: 700, easing: 'ease-out' },
+    );
+    anim.onfinish = () => ghost.remove();
+    anim.oncancel = () => ghost.remove();
+  };
 
   const flash = (text, tone = 'default') => {
     clearTimeout(msgTimer.current);
@@ -90,7 +124,9 @@ export default function MemoryKeeper({ active = true, onScore }) {
     setOver({ days: s.day, recalls: s.recalls, score: s.score, joke: gameOverJoke(['ai', 'kanya'], langRef.current) });
     setPhase('over');
     sound.stamp();
+    sfx.over();
     scoreRef.current?.(s.score);
+    overRef.current?.(s.score);
   };
 
   const spawn = (s) => {
@@ -136,7 +172,8 @@ export default function MemoryKeeper({ active = true, onScore }) {
     s.score += cons * 5 + pruned * 5;
     s.forgotten += weak;
     sound.bowl(0.9);
-    flash(tRef.current('mk.sleepReport', { c: localDigits(cons), p: localDigits(pruned), w: localDigits(weak) }), weak ? 'bad' : 'good');
+    const L = langRef.current;
+    flash(tRef.current('mk.sleepReport', { c: localDigits(cons, L), p: localDigits(pruned, L), w: localDigits(weak, L) }), weak ? 'bad' : 'good');
     if (s.forgotten >= LIVES) gameOver(s);
   };
 
@@ -154,7 +191,8 @@ export default function MemoryKeeper({ active = true, onScore }) {
         s.dayT = 0;
         s.spawnT = 0.4;
         sound.click();
-        flash(tRef.current(s.day === 7 ? 'mk.week' : 'mk.wake', { n: localDigits(s.day) }), s.day === 7 ? 'good' : 'default');
+        flash(tRef.current(s.day === 7 ? 'mk.week' : 'mk.wake', { n: localDigits(s.day, langRef.current) }), s.day === 7 ? 'good' : 'default');
+        if (s.day === 7) sfx.fanfare();
       }
     } else {
       s.gt += dt;
@@ -168,11 +206,14 @@ export default function MemoryKeeper({ active = true, onScore }) {
         if (retention(c, s.gt) >= FORGET) continue;
         const el = els.current.get(c.id);
         if (el && el.contains(document.activeElement)) rootRef.current?.focus({ preventScroll: true });
+        if (c.kind === 'mem') dissolve(el);
         s.cards = s.cards.filter((x) => x !== c);
         changed = true;
         if (c.kind === 'mem') {
           s.forgotten += 1;
           sound.stamp();
+          sfx.bad();
+          shake(boardRef.current, 5);
           flash(tRef.current('mk.lostOne', { label: tRef.current(`mk.${c.label}`) }), 'bad');
           if (s.forgotten >= LIVES) {
             gameOver(s);
@@ -235,7 +276,12 @@ export default function MemoryKeeper({ active = true, onScore }) {
       c.S *= 1.6;
       c.last = s.gt;
       sound.flap();
+      sfx.bad();
       flash(t('mk.noiseTap'), 'bad');
+      if (el) {
+        const at = centerIn(boardRef.current, el);
+        floatText(boardRef.current, at.x, at.y, `${localDigits(-20, lang)}`, 'bad');
+      }
       if (el && !reduce.current) el.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 260 });
     } else {
       const pts = 10 + Math.round((1 - R) * 40);
@@ -244,8 +290,13 @@ export default function MemoryKeeper({ active = true, onScore }) {
       c.last = s.gt;
       c.recalls += 1;
       s.recalls += 1;
-      sound.click();
-      flash(t(R < 0.3 ? 'mk.close' : 'mk.recalled', { n: localDigits(pts) }), R < 0.3 ? 'good' : 'default');
+      sfx.good(Math.round((1 - R) * 10));
+      flash(t(R < 0.3 ? 'mk.close' : 'mk.recalled', { n: localDigits(pts, lang) }), R < 0.3 ? 'good' : 'default');
+      if (el) {
+        const at = centerIn(boardRef.current, el);
+        floatText(boardRef.current, at.x, at.y, `+${localDigits(pts, lang)}`, R < 0.3 ? 'gold' : 'good');
+        burst(boardRef.current, at.x, at.y, { count: R < 0.3 ? 16 : 9, colors: ['var(--accent)', 'var(--accent-fg)', '#f2c14e'], spread: R < 0.3 ? 80 : 50, shape: R < 0.3 ? 'star' : 'dot', size: R < 0.3 ? 9 : 6 });
+      }
       if (el && !reduce.current) el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.05)' }, { transform: 'scale(1)' }], { duration: 240 });
     }
     pushHud(s);
@@ -311,7 +362,12 @@ export default function MemoryKeeper({ active = true, onScore }) {
             onClick={() => recall(c.id)}
             disabled={phase !== 'play'}
           >
-            {c.kind === 'noise' ? <span className="mk-tag">{t('mk.noise')}</span> : c.cons > 0 ? <span className="mk-tag">{t('mk.consolidatedTag')}</span> : null}
+            <span className="mk-top">
+              <span className="mk-icon" aria-hidden="true">
+                {ICON[c.label]}
+              </span>
+              {c.kind === 'noise' ? <span className="mk-tag">{t('mk.noise')}</span> : c.cons > 0 ? <span className="mk-tag">{t('mk.consolidatedTag')}</span> : null}
+            </span>
             <span className="mk-label">{t(`mk.${c.label}`)}</span>
             <span className="mk-meter" aria-hidden="true">
               <i />

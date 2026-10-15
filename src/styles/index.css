@@ -1,28 +1,92 @@
 @import 'tailwindcss';
 
-/* ------------------------------------------------------------------------
-   Tokens. The theme flips between lokta paper (day) and Mithila indigo
-   (night) with the real sun over Lalitpur. ThemeSync.jsx applies the
-   visitor's accent palette without changing the seasonal scenery.
-   ------------------------------------------------------------------------ */
+/* ==========================================================================
+   Design system
+   --------------------------------------------------------------------------
+   Day is lokta paper under clear Himalayan light, night is Mithila indigo.
+   ThemeSync.jsx flips html[data-theme] with the real sun over Lalitpur and
+   applies the visitor's accent palette (Sky, Forest, Copper). Festivals set
+   html[data-festival] (dashain, tihar, chhath, ...) and tint the page warmly.
+
+   Shared primitives (documented for section owners):
+     type      .t-hero .t-display .t-title .t-lede .t-label .t-mono .t-micro
+               .t-fig .t-serif  (h2 .light renders as an editorial serif)
+     layout    .wrap .section .sec-head .sec-kicker .hairline
+     surfaces  .surface .surface-raised .surface-ink .card   (frost.css)
+     controls  .btn .btn-accent .btn-ghost .btn-sm .icon-btn .chip .input
+     motion    data-motion-own on a subtree opts out of the global reveals
+   ========================================================================== */
 
 :root {
-  /* Plain CSS components also need these tokens. @theme inline alone only
-     exposes them to generated utilities, leaving var() declarations invalid. */
+  /* Fonts. Plain CSS components need these as real custom properties;
+     @theme inline below only exposes them to generated utilities. */
   --font-display: 'Bricolage Grotesque Variable', 'Noto Sans Devanagari Variable', ui-sans-serif, system-ui, sans-serif;
   --font-sans: 'Geist Variable', 'Noto Sans Devanagari Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', monospace;
+  --font-serif: 'Tiro Devanagari Hindi', 'Iowan Old Style', Georgia, serif;
   --font-deva: 'Tiro Devanagari Hindi', 'Noto Serif Devanagari', serif;
   --font-tirhuta: 'Noto Sans Tirhuta', serif;
   --font-tibetan: 'Noto Serif Tibetan', serif;
+
+  /* Accent (overridden at runtime by the Appearance palette). */
   --accent: #285b86;
   --accent-ink: #ffffff;
   --accent-fg: #204d73;
-  --radius-card: 22px;
+
+  /* Identity colours that do not change with the palette. */
+  --forest: #1f5c43;
+  --forest-deep: #123826;
+  --lime: #b5d334;
+  --tika: #c4232f;
+  --marigold: #f0a020;
+  --vermilion: #e2492f;
+
+  /* Fluid type scale (1.25 at 360px rising to 1.333 at 1440px). */
+  --step--2: clamp(0.69rem, 0.67rem + 0.08vw, 0.75rem);
+  --step--1: clamp(0.8rem, 0.77rem + 0.13vw, 0.89rem);
+  --step-0: clamp(1rem, 0.96rem + 0.19vw, 1.13rem);
+  --step-1: clamp(1.2rem, 1.13rem + 0.33vw, 1.5rem);
+  --step-2: clamp(1.44rem, 1.31rem + 0.6vw, 2rem);
+  --step-3: clamp(1.73rem, 1.5rem + 1.05vw, 2.67rem);
+  --step-4: clamp(2.07rem, 1.68rem + 1.75vw, 3.55rem);
+  --step-5: clamp(2.49rem, 1.86rem + 2.8vw, 4.74rem);
+  --step-6: clamp(2.99rem, 2.02rem + 4.3vw, 6.31rem);
+
+  /* Space and rhythm. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4.5rem;
+  --space-9: 6rem;
+  --gutter: clamp(1rem, 4vw, 3rem);
+  --section-pad: clamp(4.25rem, 9vw, 8.5rem);
+  --measure: 62ch;
+
+  /* Shape. Interactive = pill, cards = 22px, inputs = 14px. */
+  --radius-xs: 8px;
+  --radius-sm: 12px;
   --radius-input: 14px;
+  --radius-md: 18px;
+  --radius-card: 22px;
+  --radius-lg: 30px;
+  --radius-pill: 999px;
+
+  /* Motion. */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --gutter: clamp(1rem, 4vw, 3rem);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-fast: 0.18s;
+  --dur: 0.42s;
+  --dur-slow: 0.75s;
+
+  /* Festival tint (transparent unless a festival is on). */
+  --festival-a: transparent;
+  --festival-b: transparent;
+  --festival-glow: 0;
 
   /* z-index scale (keep every layer here). The plane flies behind page
      content (text always wins) but above the page background. */
@@ -41,20 +105,23 @@
 }
 
 :root[data-theme='day'] {
-  --bg: #f2eee6;
-  --bg-2: #ebe5d8;
-  --bg-3: #dfd7c6;
-  --surface: #f8f5ef;
-  --surface-2: #fffdf8;
-  --ink: #16181f;
-  --ink-2: #414955;
-  --ink-3: #5c6470;
-  --line: rgb(22 24 31 / 0.12);
-  --line-strong: rgb(22 24 31 / 0.24);
-  --shadow: 0 1px 0 rgb(255 255 255 / 0.6) inset, 0 18px 40px -22px rgb(74 52 18 / 0.35), 0 2px 6px -2px rgb(74 52 18 / 0.12);
-  --shadow-lg: 0 40px 80px -40px rgb(74 52 18 / 0.45), 0 10px 24px -12px rgb(74 52 18 / 0.2);
-  --grain-opacity: 0.07;
+  --bg: #f3f0e7;
+  --bg-2: #ebe6d9;
+  --bg-3: #ddd6c4;
+  --surface: #fbf9f4;
+  --surface-2: #ffffff;
+  --ink: #111512;
+  --ink-2: #39423c;
+  --ink-3: #59625b;
+  --line: rgb(17 21 18 / 0.11);
+  --line-strong: rgb(17 21 18 / 0.22);
+  --glow-light: rgb(255 252 240 / 0.9);
+  --shadow-sm: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 1px 2px rgb(40 38 20 / 0.08), 0 6px 14px -8px rgb(40 38 20 / 0.18);
+  --shadow: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 20px 44px -26px rgb(46 40 18 / 0.38), 0 3px 8px -3px rgb(46 40 18 / 0.12);
+  --shadow-lg: 0 44px 90px -42px rgb(36 30 10 / 0.5), 0 12px 28px -14px rgb(36 30 10 / 0.22);
+  --grain-opacity: 0.06;
   --grain-blend: multiply;
+  --chart-line: rgb(31 92 67 / 0.07);
   color-scheme: light;
 }
 
@@ -62,27 +129,58 @@
   --accent: #9ac8f4;
   --accent-ink: #122636;
   --accent-fg: #b7dcff;
-  --bg: #0b0e19;
-  --bg-2: #10142a;
-  --bg-3: #181d38;
-  --surface: #121731;
-  --surface-2: #171d3c;
-  --ink: #ece7dc;
-  --ink-2: #c1c9d5;
-  --ink-3: #a2afbf;
-  --line: rgb(236 231 220 / 0.1);
-  --line-strong: rgb(236 231 220 / 0.22);
-  --shadow: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 24px 48px -24px rgb(0 0 0 / 0.7);
-  --shadow-lg: 0 40px 90px -40px rgb(0 0 0 / 0.85);
-  --grain-opacity: 0.09;
+  --bg: #090d17;
+  --bg-2: #0e1424;
+  --bg-3: #161d34;
+  --surface: #111829;
+  --surface-2: #172036;
+  --ink: #eeeadf;
+  --ink-2: #c6ccd6;
+  --ink-3: #a3adbd;
+  --line: rgb(238 234 223 / 0.1);
+  --line-strong: rgb(238 234 223 / 0.21);
+  --glow-light: rgb(150 190 255 / 0.12);
+  --shadow-sm: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 8px 18px -10px rgb(0 0 0 / 0.7);
+  --shadow: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 26px 50px -26px rgb(0 0 0 / 0.75);
+  --shadow-lg: 0 44px 96px -40px rgb(0 0 0 / 0.88);
+  --grain-opacity: 0.08;
   --grain-blend: overlay;
+  --chart-line: rgb(160 200 255 / 0.05);
   color-scheme: dark;
+}
+
+/* Festival moods: a faint warmth in the page light, never a costume. */
+:root[data-festival='dashain'] {
+  --festival-a: color-mix(in oklab, var(--tika) 13%, transparent);
+  --festival-b: color-mix(in oklab, var(--marigold) 14%, transparent);
+  --festival-glow: 1;
+}
+:root[data-festival='tihar'] {
+  --festival-a: color-mix(in oklab, var(--marigold) 14%, transparent);
+  --festival-b: color-mix(in oklab, #ffcf5a 13%, transparent);
+  --festival-glow: 1;
+}
+:root[data-festival='chhath'] {
+  --festival-a: color-mix(in oklab, #f07a1a 13%, transparent);
+  --festival-b: color-mix(in oklab, #ffd23f 12%, transparent);
+  --festival-glow: 1;
+}
+:root[data-festival='holi'] {
+  --festival-a: color-mix(in oklab, #ff3d7f 10%, transparent);
+  --festival-b: color-mix(in oklab, #18c3a1 10%, transparent);
+  --festival-glow: 1;
+}
+:root:is([data-festival='vivah-panchami'], [data-festival='janaki-navami'], [data-festival='birthday']) {
+  --festival-a: color-mix(in oklab, var(--tika) 8%, transparent);
+  --festival-b: color-mix(in oklab, var(--marigold) 11%, transparent);
+  --festival-glow: 0.7;
 }
 
 @theme inline {
   --font-display: 'Bricolage Grotesque Variable', 'Noto Sans Devanagari Variable', ui-sans-serif, system-ui, sans-serif;
   --font-sans: 'Geist Variable', 'Noto Sans Devanagari Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', monospace;
+  --font-serif: 'Tiro Devanagari Hindi', 'Iowan Old Style', Georgia, serif;
   --font-deva: 'Tiro Devanagari Hindi', 'Noto Serif Devanagari', serif;
   --font-tirhuta: 'Noto Sans Tirhuta', serif;
   --font-tibetan: 'Noto Serif Tibetan', serif;
@@ -100,14 +198,17 @@
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --color-accent-fg: var(--accent-fg);
+  --color-forest: var(--forest);
+  --color-tika: var(--tika);
+  --color-marigold: var(--marigold);
 
   --radius-card: 22px;
   --radius-input: 14px;
 }
 
-/* ------------------------------------------------------------------------
+/* ==========================================================================
    Base
-   ------------------------------------------------------------------------ */
+   ========================================================================== */
 
 @layer base {
   html {
@@ -117,7 +218,8 @@
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    transition: background-color 0.25s ease, color 0.25s ease;
+    scrollbar-color: color-mix(in oklab, var(--ink) 28%, transparent) transparent;
+    transition: background-color 0.4s ease, color 0.4s ease;
   }
   html.lenis,
   html.lenis body {
@@ -138,7 +240,9 @@
     font-family: var(--font-sans);
     font-size: 1rem;
     line-height: 1.6;
-    background: var(--bg);
+    /* html paints the page colour so the fixed light layers below can sit
+       between it and the content (z-index -1). */
+    background: transparent;
     overflow-x: clip;
   }
   ::selection {
@@ -171,6 +275,49 @@
   p {
     text-wrap: pretty;
   }
+  kbd {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.6em;
+    height: 1.6em;
+    padding: 0 0.35em;
+    border-radius: 6px;
+    border: 1px solid var(--line-strong);
+    border-bottom-width: 2px;
+    background: var(--surface-2);
+    color: var(--ink);
+    font: 600 0.78em/1 var(--font-mono);
+  }
+}
+
+/* Page light: layered behind everything (the canvas layers sit above it).
+   A soft daylight bloom, the accent's cool shadow, an optional festival
+   warmth and a faint aeronautical chart graticule. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60rem 38rem at 8% -6%, var(--glow-light), transparent 70%),
+    radial-gradient(50rem 40rem at 104% 22%, color-mix(in oklab, var(--accent) 9%, transparent), transparent 70%),
+    radial-gradient(46rem 34rem at 96% 104%, var(--festival-a), transparent 72%),
+    radial-gradient(40rem 30rem at -6% 82%, var(--festival-b), transparent 72%);
+}
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, var(--chart-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--chart-line) 1px, transparent 1px);
+  background-size: 120px 120px;
+  background-position: calc(50% + 60px) 0;
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 45%, #000 20%, transparent 90%);
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 45%, #000 20%, transparent 90%);
 }
 
 /* Nepali and Maithili: Devanagari needs normal tracking (tight negative
@@ -188,10 +335,14 @@
 :root[data-lang='mai'] body {
   line-height: 1.7;
 }
+:root:is([data-lang='ne'], [data-lang='mai']) :is(.t-label, .sec-kicker, .t-fig) {
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
 
-/* ------------------------------------------------------------------------
+/* ==========================================================================
    Layout helpers
-   ------------------------------------------------------------------------ */
+   ========================================================================== */
 
 .wrap {
   width: 100%;
@@ -203,11 +354,13 @@
 .section {
   position: relative;
   z-index: var(--z-content);
-  padding-block: clamp(5rem, 12vw, 10rem);
+  padding-block: var(--section-pad);
 }
-/* Decorative rotations stay within the page while horizontal shelves retain
-   their own scroll containers. Clip doesn't create a nested scroll surface. */
-main { overflow-x: clip; }
+/* Decorative rotations stay within the page while horizontal shelves keep
+   their own scroll containers. Clip does not create a nested scroller. */
+main {
+  overflow-x: clip;
+}
 
 .skip-link {
   position: fixed;
@@ -237,7 +390,10 @@ main { overflow-x: clip; }
   border: 0;
 }
 
-/* Type scale */
+/* ==========================================================================
+   Type
+   ========================================================================== */
+
 .t-hero {
   font-family: var(--font-display);
   font-size: clamp(4.2rem, 16.5vw, 17rem);
@@ -248,31 +404,31 @@ main { overflow-x: clip; }
 }
 .t-display {
   font-family: var(--font-display);
-  font-size: clamp(2.6rem, 6.6vw, 6.2rem);
-  font-weight: 700;
+  font-size: clamp(2.5rem, 1.6rem + 4.4vw, 6rem);
+  font-weight: 750;
   letter-spacing: -0.05em;
-  line-height: 0.95;
+  line-height: 0.96;
 }
 .t-title {
   font-family: var(--font-display);
-  font-size: clamp(1.9rem, 3.6vw, 3.3rem);
+  font-size: clamp(1.85rem, 1.3rem + 2.2vw, 3.3rem);
   font-weight: 700;
   letter-spacing: -0.04em;
-  line-height: 1;
+  line-height: 1.02;
 }
 .t-lede {
-  font-size: clamp(1.08rem, 1.45vw, 1.32rem);
+  font-size: clamp(1.06rem, 0.98rem + 0.4vw, 1.3rem);
   line-height: 1.55;
   color: var(--ink-2);
-  max-width: 60ch;
+  max-width: var(--measure);
 }
 .t-small {
-  font-size: 0.84rem;
+  font-size: 0.86rem;
   line-height: 1.5;
 }
 .t-mono {
   font-family: var(--font-mono);
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   letter-spacing: 0.02em;
 }
 .t-label {
@@ -282,33 +438,69 @@ main { overflow-x: clip; }
   letter-spacing: 0.14em;
   color: var(--ink-3);
 }
+.t-micro {
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+.t-micro a {
+  color: var(--accent-fg);
+}
+/* Engineering-figure caption, as in "Fig. 3 / Cruise". */
+.t-fig {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font: 500 0.7rem/1 var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.t-fig::before {
+  content: '';
+  width: 1.6rem;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.6;
+}
+.t-serif {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
 .light {
   font-weight: 300;
+}
+/* The second half of a section title reads as an editorial serif. */
+:is(h1, h2, .t-display, .t-title) .light {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  color: color-mix(in oklab, var(--ink) 82%, var(--accent-fg));
+}
+:root[data-lang='en'] :is(h1, h2, .t-display, .t-title) .light {
+  font-style: italic;
 }
 .accent {
   color: var(--accent-fg);
 }
 
-/* ------------------------------------------------------------------------
+/* ==========================================================================
    Surfaces and controls. Shape rule: interactive = pill, cards = 22px,
-   inputs = 14px. Used everywhere, no exceptions.
-   ------------------------------------------------------------------------ */
-
-.card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow);
-}
+   inputs = 14px. Glass and surface variants live in frost.css.
+   ========================================================================== */
 
 .btn {
   --btn-bg: var(--ink);
   --btn-fg: var(--bg);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.55rem;
-  height: 3rem;
+  min-height: 3rem;
   padding-inline: 1.35rem;
   border-radius: 999px;
   border: 1px solid transparent;
@@ -317,11 +509,32 @@ main { overflow-x: clip; }
   font: 600 0.95rem/1 var(--font-sans);
   white-space: nowrap;
   text-decoration: none;
-  transition: transform 0.35s var(--ease-out), background-color 0.3s, color 0.3s, border-color 0.3s, box-shadow 0.35s var(--ease-out);
+  transition:
+    transform 0.35s var(--ease-out),
+    background-color 0.3s,
+    color 0.3s,
+    border-color 0.3s,
+    box-shadow 0.35s var(--ease-out);
 }
-.btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 14px 30px -14px color-mix(in oklab, var(--btn-bg) 70%, transparent);
+/* A soft sheen sweeps across on hover. */
+.btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.22) 50%, transparent 70%);
+  translate: -110% 0;
+  transition: translate 0.7s var(--ease-out);
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 16px 32px -16px color-mix(in oklab, var(--btn-bg) 75%, transparent);
+  }
+  .btn:hover::after {
+    translate: 110% 0;
+  }
 }
 .btn:active {
   transform: translateY(0) scale(0.98);
@@ -330,36 +543,50 @@ main { overflow-x: clip; }
   --btn-bg: var(--accent);
   --btn-fg: var(--accent-ink);
   border-color: color-mix(in oklab, var(--accent) 70%, var(--ink));
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.25) inset;
 }
 .btn-ghost {
   --btn-bg: transparent;
   --btn-fg: var(--ink);
   border-color: var(--line-strong);
 }
-.btn-ghost:hover {
-  border-color: var(--ink);
-  box-shadow: none;
+.btn-ghost::after {
+  background: linear-gradient(105deg, transparent 30%, color-mix(in oklab, var(--accent) 14%, transparent) 50%, transparent 70%);
+}
+@media (hover: hover) {
+  .btn-ghost:hover {
+    border-color: var(--accent-fg);
+    color: var(--accent-fg);
+    box-shadow: none;
+  }
 }
 .btn-sm {
-  height: 2.4rem;
+  min-height: 2.5rem;
   padding-inline: 1rem;
-  font-size: 0.85rem;
+  font-size: 0.86rem;
 }
 
 .icon-btn {
   display: inline-grid;
   place-items: center;
-  width: 2.4rem;
-  height: 2.4rem;
+  width: 2.5rem;
+  height: 2.5rem;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: color-mix(in oklab, var(--surface) 80%, transparent);
   color: var(--ink);
-  transition: transform 0.3s var(--ease-out), border-color 0.3s, background-color 0.3s;
+  transition:
+    transform 0.3s var(--ease-out),
+    border-color 0.3s,
+    background-color 0.3s,
+    color 0.3s;
 }
-.icon-btn:hover {
-  border-color: var(--line-strong);
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .icon-btn:hover {
+    border-color: var(--accent-fg);
+    color: var(--accent-fg);
+    transform: translateY(-1px);
+  }
 }
 .icon-btn[aria-pressed='true'] {
   background: var(--accent);
@@ -371,13 +598,27 @@ main { overflow-x: clip; }
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.32rem 0.75rem;
+  min-height: 2rem;
+  padding: 0.32rem 0.8rem;
   border-radius: 999px;
   border: 1px solid var(--line);
-  font: 500 0.78rem/1.2 var(--font-sans);
+  font: 500 0.8rem/1.2 var(--font-sans);
   color: var(--ink-2);
   background: color-mix(in oklab, var(--surface) 70%, transparent);
   white-space: nowrap;
+  transition:
+    border-color 0.25s,
+    color 0.25s,
+    background-color 0.25s;
+}
+button.chip:hover {
+  border-color: var(--accent-fg);
+  color: var(--ink);
+}
+.chip[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .input {
@@ -388,7 +629,9 @@ main { overflow-x: clip; }
   color: var(--ink);
   padding: 0.85rem 1rem;
   font: 400 1rem/1.4 var(--font-sans);
-  transition: border-color 0.25s, box-shadow 0.25s;
+  transition:
+    border-color 0.25s,
+    box-shadow 0.25s;
 }
 .input::placeholder {
   color: var(--ink-3);
@@ -410,13 +653,13 @@ main { overflow-x: clip; }
   background: var(--line);
 }
 
-/* ------------------------------------------------------------------------
+/* ==========================================================================
    Lokta paper grain (day) / film grain (night), fixed and non-interactive.
-   ------------------------------------------------------------------------ */
+   ========================================================================== */
 
 .grain {
   position: fixed;
-  inset: -50%;
+  inset: 0;
   z-index: var(--z-grain);
   pointer-events: none;
   opacity: var(--grain-opacity);
@@ -425,23 +668,32 @@ main { overflow-x: clip; }
   background-size: 220px 220px;
 }
 
-/* ------------------------------------------------------------------------
+/* ==========================================================================
    Glossary terms with hover previews
-   ------------------------------------------------------------------------ */
+   ========================================================================== */
 
 .term {
   position: relative;
   font-weight: 600;
   color: inherit;
   text-decoration: none;
-  background-image: linear-gradient(90deg, var(--accent-fg), var(--accent-fg));
-  background-size: 100% 1.5px;
-  background-position: 0 100%;
+  background-image:
+    linear-gradient(90deg, var(--accent-fg), var(--accent-fg)),
+    linear-gradient(90deg, color-mix(in oklab, var(--accent) 16%, transparent), color-mix(in oklab, var(--accent) 16%, transparent));
+  background-size:
+    100% 1.5px,
+    100% 0;
+  background-position:
+    0 100%,
+    0 100%;
   background-repeat: no-repeat;
   cursor: help;
-  transition: background-size 0.4s var(--ease-out), color 0.25s;
+  transition:
+    background-size 0.35s var(--ease-out),
+    color 0.25s;
   border: 0;
-  padding: 0;
+  padding: 0 0.04em;
+  margin: 0 -0.04em;
   font: inherit;
   font-weight: 600;
   text-align: inherit;
@@ -449,6 +701,9 @@ main { overflow-x: clip; }
 .term:hover,
 .term[data-open='true'] {
   color: var(--accent-fg);
+  background-size:
+    100% 1.5px,
+    100% 45%;
 }
 
 .term-card {
@@ -456,9 +711,9 @@ main { overflow-x: clip; }
   z-index: var(--z-dialog);
   width: min(300px, calc(100vw - 2rem));
   pointer-events: none;
-  border-radius: 18px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--line-strong);
-  background: color-mix(in oklab, var(--surface-2) 92%, transparent);
+  background: color-mix(in oklab, var(--surface-2) 94%, transparent);
   backdrop-filter: blur(14px) saturate(1.2);
   -webkit-backdrop-filter: blur(14px) saturate(1.2);
   box-shadow: var(--shadow-lg);
@@ -467,7 +722,10 @@ main { overflow-x: clip; }
 }
 .term-card-art {
   height: 120px;
-  background: var(--bg-2);
+  background:
+    linear-gradient(to right, var(--chart-line) 1px, transparent 1px) 0 0 / 20px 20px,
+    linear-gradient(to bottom, var(--chart-line) 1px, transparent 1px) 0 0 / 20px 20px,
+    var(--bg-2);
   border-bottom: 1px solid var(--line);
   overflow: hidden;
   position: relative;
@@ -478,15 +736,18 @@ main { overflow-x: clip; }
   object-fit: cover;
 }
 
-/* ------------------------------------------------------------------------
+/* ==========================================================================
    Yap mode: extra commentary that only appears when switched on.
-   ------------------------------------------------------------------------ */
+   ========================================================================== */
 
 .yap {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
-  transition: grid-template-rows 0.6s var(--ease-out), opacity 0.4s, margin 0.6s var(--ease-out);
+  transition:
+    grid-template-rows 0.6s var(--ease-out),
+    opacity 0.4s,
+    margin 0.6s var(--ease-out);
 }
 .yap > div {
   overflow: hidden;
@@ -499,7 +760,7 @@ main { overflow-x: clip; }
 .yap-bubble {
   position: relative;
   padding: 0.95rem 1.1rem 0.95rem 2.6rem;
-  border-radius: 18px;
+  border-radius: var(--radius-md);
   border: 1px dashed color-mix(in oklab, var(--accent) 55%, transparent);
   background: color-mix(in oklab, var(--accent) 7%, transparent);
   color: var(--ink-2);
@@ -513,9 +774,9 @@ main { overflow-x: clip; }
   color: var(--accent-fg);
 }
 
-/* ------------------------------------------------------------------------
+/* ==========================================================================
    Kanya grid easter egg
-   ------------------------------------------------------------------------ */
+   ========================================================================== */
 
 .kanya-grid {
   position: fixed;
@@ -530,13 +791,17 @@ main { overflow-x: clip; }
   mix-blend-mode: multiply;
 }
 
-/* ------------------------------------------------------------------------
+/* ==========================================================================
    Retro mode (Konami): the year Shuvam was born, 2003, GeoCities style.
-   ------------------------------------------------------------------------ */
+   ========================================================================== */
 
 :root.retro body {
   font-family: 'Comic Sans MS', 'Comic Neue', cursive !important;
   background: #000080 url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><text x='4' y='26' font-size='20'>*</text></svg>") !important;
+}
+:root.retro body::before,
+:root.retro body::after {
+  display: none;
 }
 :root.retro * {
   border-radius: 0 !important;
@@ -549,9 +814,31 @@ main { overflow-x: clip; }
   text-shadow: 3px 3px #ff00ff !important;
 }
 
-/* ------------------------------------------------------------------------
+/* ==========================================================================
+   Sky traffic labels (drawn by the plane layer)
+   ========================================================================== */
+
+.sky-traffic-label {
+  position: fixed;
+  z-index: 6;
+  pointer-events: none;
+  transform: translate(-50%, 0);
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--frost-edge);
+  border-radius: 99px;
+  background: var(--frost-surface);
+  color: var(--ink-2);
+  font: 8px var(--font-mono);
+  letter-spacing: 0.09em;
+  white-space: nowrap;
+}
+.sky-traffic-label[hidden] {
+  display: none;
+}
+
+/* ==========================================================================
    Motion accessibility
-   ------------------------------------------------------------------------ */
+   ========================================================================== */
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -563,5 +850,3 @@ main { overflow-x: clip; }
     scroll-behavior: auto !important;
   }
 }
-
-.sky-traffic-label{position:fixed;z-index:6;pointer-events:none;transform:translate(-50%,0);font:8px var(--font-mono);letter-spacing:.09em;color:var(--ink-2);padding:.35rem .6rem;border:1px solid var(--frost-edge);background:var(--frost-surface);border-radius:99px;white-space:nowrap}.sky-traffic-label[hidden]{display:none}
