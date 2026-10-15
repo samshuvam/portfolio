@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { PALETTES } from './appearance';
 
 const read = (key, fallback = null) => {
   try {
@@ -40,6 +41,8 @@ const initialLang = (() => {
 
 let state = {
   themePref: ['auto','day','night'].includes(read('ss-theme')) ? read('ss-theme') : 'auto',
+  palettePref: Object.hasOwn(PALETTES, read('ss-palette')) ? read('ss-palette') : 'sky',
+  highContrast: read('ss-contrast') === '1',
   yap: read('ss-yap') === '1',
   // Master audio switch (ambient tone + effects). On by default; nothing
   // plays until the visitor's first click or key press.
@@ -65,6 +68,8 @@ export function setState(patch) {
   const next = typeof patch === 'function' ? patch(state) : patch;
   state = { ...state, ...next };
   if ('themePref' in next) write('ss-theme', next.themePref === 'auto' ? null : next.themePref);
+  if ('palettePref' in next) write('ss-palette', next.palettePref);
+  if ('highContrast' in next) write('ss-contrast', next.highContrast ? '1' : null);
   if ('yap' in next) write('ss-yap', next.yap ? '1' : null);
   if ('sound' in next) write('ss-sound', next.sound ? '1' : '0');
   if ('lang' in next) write('ss-lang', next.lang);

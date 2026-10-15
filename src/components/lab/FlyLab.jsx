@@ -248,7 +248,7 @@ export default function FlyLab() {
     canvas.addEventListener('pointerdown', pDown);
     window.addEventListener('pointerup', pUp);
     const mo = new MutationObserver(readColors);
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-season'] });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-season', 'data-palette', 'data-contrast'] });
 
     return () => {
       cancelAnimationFrame(raf);

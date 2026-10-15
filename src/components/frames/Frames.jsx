@@ -26,8 +26,10 @@ function Lightbox() {
   useEffect(() => {
     if (index === null) return undefined;
     const onKey = (e) => {
+      if (!document.activeElement?.closest('.lightbox')) return;
       if (e.key === 'ArrowRight') go(1);
       if (e.key === 'ArrowLeft') go(-1);
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') e.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -109,12 +111,15 @@ export default function Frames() {
       ro.observe(stage.current);
       wheel._ro = ro;
       const loop = () => {
+        raf = 0;
+        if (disposed || !visible) return;
+        wheel.render();
         raf = requestAnimationFrame(loop);
-        if (visible) wheel.render();
       };
-      raf = requestAnimationFrame(loop);
       const io = new IntersectionObserver(([e]) => {
         visible = e.isIntersecting;
+        if (visible && !raf) raf = requestAnimationFrame(loop);
+        if (!visible) { cancelAnimationFrame(raf); raf = 0; }
       });
       io.observe(stage.current);
       wheel._io = io;
@@ -126,7 +131,9 @@ export default function Frames() {
         onUpdate: (self) => wheel.spin(Math.max(-0.4, Math.min(0.4, self.getVelocity() * 0.00012))),
       });
     };
-    boot();
+    boot().catch(() => {
+      if (!disposed) { setFailed(true); setGrid(true); }
+    });
 
     return () => {
       disposed = true;

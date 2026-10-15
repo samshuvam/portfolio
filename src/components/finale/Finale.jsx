@@ -90,21 +90,46 @@ function Card({ t, className = '', onFocus }) {
 export default function Finale() {
   const t=useT(dict),lang=useLang(),reduced=useRef(reducedMotion()).current;
   const [ready,setReady]=useState(false),[failed,setFailed]=useState(false),[traffic,setTraffic]=useState([]);
-  const trackRef=useRef(null),canvasRef=useRef(null),sceneRef=useRef(null);
+  const [exploring,setExploring]=useState(false),[paused,setPaused]=useState(reduced),[selected,setSelected]=useState(null),[retry,setRetry]=useState(0);
+  const trackRef=useRef(null),canvasRef=useRef(null),sceneRef=useRef(null),exploreRef=useRef(null);
   useEffect(()=>{
-    let alive=true,scene,observer,resize;
-    import('../../three/AirportScene').then(({createAirportScene})=>{
+    let alive=true,scene,resize,inView=false,loading=false,viewportFrame=0;
+    const canvas=canvasRef.current;
+    setReady(false);setFailed(false);
+    const visibility=()=>scene?.setActive(inView&&!document.hidden);
+    const fail=()=>{if(alive){setFailed(true);setReady(false);setExploring(false);scene?.setActive(false);}};
+    const contextLost=e=>{e.preventDefault();fail();};
+    const load=()=>import('../../three/AirportScene').then(({createAirportScene})=>{
       if(!alive)return;
-      try{scene=createAirportScene(canvasRef.current,{onTraffic:rows=>{if(alive)setTraffic(rows);}});sceneRef.current=scene;
-        resize=new ResizeObserver(()=>{const r=canvasRef.current.getBoundingClientRect();scene.resize(r.width,r.height);});resize.observe(canvasRef.current);
-        scene.ready.then(()=>{if(alive)setReady(true);}).catch(()=>{if(alive)setFailed(true);});
-        observer=new IntersectionObserver(([e])=>{scene.setActive(e.isIntersecting&&!reduced);if(e.isIntersecting)hidePlane('airport-observation');else showPlane('airport-observation');},{threshold:.05});observer.observe(trackRef.current);
-      }catch{setFailed(true);}
-    }).catch(()=>{if(alive)setFailed(true);});
-    return()=>{alive=false;observer?.disconnect();resize?.disconnect();scene?.dispose();sceneRef.current=null;showPlane('airport-observation');};
-  },[reduced]);
+      try{scene=createAirportScene(canvas,{reducedMotion:reduced,onTraffic:rows=>{if(alive)setTraffic(rows);},onSelect:call=>{if(alive)setSelected(call);}});sceneRef.current=scene;
+        resize=new ResizeObserver(()=>{const r=canvas.getBoundingClientRect();scene.resize(r.width,r.height);});resize.observe(canvas);
+        scene.ready.then(()=>{if(alive)setReady(true);}).catch(fail);
+        visibility();
+      }catch{fail();}
+    }).catch(fail);
+    // The airport does not allocate another WebGL world at the top of the page.
+    // Read the actual viewport once per scroll frame. This also works when
+    // a browser's clipped page container prevents intersection notifications.
+    const checkViewport=()=>{viewportFrame=0;if(!alive)return;const rect=trackRef.current.getBoundingClientRect();
+      if(!loading&&rect.top<innerHeight+800&&rect.bottom>-800){loading=true;load();}
+      const visible=rect.top<innerHeight&&rect.bottom>0;
+      if(visible!==inView){inView=visible;visibility();if(inView)hidePlane('airport-observation');else{showPlane('airport-observation');setExploring(false);}}
+    };
+    const scheduleViewport=()=>{if(!viewportFrame)viewportFrame=requestAnimationFrame(checkViewport);};
+    const layout=new ResizeObserver(scheduleViewport);layout.observe(document.getElementById('main'));
+    window.addEventListener('scroll',scheduleViewport,{passive:true});window.addEventListener('resize',scheduleViewport);checkViewport();
+    document.addEventListener('visibilitychange',visibility);canvas.addEventListener('webglcontextlost',contextLost);
+    return()=>{alive=false;cancelAnimationFrame(viewportFrame);layout.disconnect();resize?.disconnect();window.removeEventListener('scroll',scheduleViewport);window.removeEventListener('resize',scheduleViewport);document.removeEventListener('visibilitychange',visibility);canvas.removeEventListener('webglcontextlost',contextLost);scene?.dispose();sceneRef.current=null;showPlane('airport-observation');};
+  },[reduced,retry]);
+  useEffect(()=>{sceneRef.current?.setExploring(exploring);},[exploring,ready]);
+  useEffect(()=>{sceneRef.current?.setPaused(paused);},[paused,ready]);
+  const toggleExplore=()=>{const next=!exploring;setExploring(next);if(next)canvasRef.current?.focus({preventScroll:true});};
+  const view=name=>{setExploring(true);sceneRef.current?.setView(name);};
+  const keyDown=e=>{if(e.key==='Escape'&&exploring){e.preventDefault();setExploring(false);exploreRef.current?.focus({preventScroll:true});}else if(e.target===canvasRef.current&&exploring){if(['+','=','-','0'].includes(e.key)){e.preventDefault();if(e.key==='0')sceneRef.current?.setView('overview');else sceneRef.current?.zoom(e.key==='-'?1.25:.8);}}};
   const pointer=e=>{if(e.pointerType!=='mouse')return;const r=trackRef.current.getBoundingClientRect();sceneRef.current?.setPointer((e.clientX-r.left)/r.width-.5,(e.clientY-r.top)/r.height-.5);};
   const text={en:['OBSERVATION DECK / OPEN DESTINATIONS','The airport never stands still.','Arrivals, connections, and a little life between flights. SUV-1478 is still out there, following its own route.','Mostly arrivals · Remote departures on 09R','LIVE AIRPORT / 27L + 09R'],ne:['अवलोकन डेक / खुला गन्तव्य','विमानस्थल चलिरहन्छ।','आगमन र नयाँ यात्राहरू। SUV-1478 अझै आफ्नै मार्गमा उड्दैछ।','धेरैजसो आगमन · टाढाको 09R बाट प्रस्थान','प्रत्यक्ष विमानस्थल / 27L + 09R'],mai:['अवलोकन डेक / खुलल गन्तव्य','विमानस्थल चलैत रहैत अछि।','आगमन आ नव यात्रा। SUV-1478 एखनो अपन मार्ग पर उड़ैत अछि।','अधिकतर आगमन · दूरक 09R सँ प्रस्थान','प्रत्यक्ष विमानस्थल / 27L + 09R']}[lang];
+  const ui={en:{explore:'Explore airport',exit:'Return to page',pause:'Pause traffic',play:'Resume traffic',overview:'Overview',runway:'Runway',terminal:'Terminal',tower:'Tower',zoomIn:'Zoom in',zoomOut:'Zoom out',help:'Drag to orbit · Pinch or scroll to zoom · Shift-drag / arrows to pan · Esc to exit',idle:'Your observation deck. Choose a view or explore at your own pace.',hint:'Select an active flight for details. Baggage: mostly ideas.',close:'Close flight details',retry:'Reload airport',hold:'TRAFFIC PAUSED',unit:'Illustrative flight data',choose:'Flight details'},ne:{explore:'विमानस्थल घुम्नुहोस्',exit:'पृष्ठमा फर्कनुहोस्',pause:'उडान रोक्नुहोस्',play:'उडान चलाउनुहोस्',overview:'समग्र दृश्य',runway:'धावनमार्ग',terminal:'टर्मिनल',tower:'टावर',zoomIn:'नजिक हेर्नुहोस्',zoomOut:'टाढा हेर्नुहोस्',help:'घुमाउन तान्नुहोस् · जुम गर्न पिन्च वा स्क्रोल · सार्न Shift वा एरो · बाहिरिन Esc',idle:'आफ्नो गतिमा विमानस्थलको अवलोकन गर्नुहोस्।',hint:'विवरणका लागि उडान छान्नुहोस्। सामान: धेरैजसो विचार।',close:'विवरण बन्द गर्नुहोस्',retry:'फेरि लोड गर्नुहोस्',hold:'उडान रोकिएको',unit:'काल्पनिक उडान विवरण',choose:'उडान विवरण'},mai:{explore:'विमानस्थल घुमू',exit:'पृष्ठ पर लौटू',pause:'उड़ान रोकू',play:'उड़ान चलाउ',overview:'सम्पूर्ण दृश्य',runway:'धावनमार्ग',terminal:'टर्मिनल',tower:'टावर',zoomIn:'लग सँ देखू',zoomOut:'दूर सँ देखू',help:'घुमेबाक लेल तानू · जुम लेल पिन्च वा स्क्रोल · सारबाक लेल Shift वा एरो · बाहर लेल Esc',idle:'अपन गतिसँ विमानस्थल देखू।',hint:'विवरण लेल उड़ान चुनू। सामान: बेसीतर विचार।',close:'विवरण बन्द करू',retry:'फेर लोड करू',hold:'उड़ान रोकल',unit:'काल्पनिक उड़ान विवरण',choose:'उड़ान विवरण'}}[lang];
+  const flight=traffic.find(r=>r.call===selected);
   return <><section id="airport" className="fin airport-finale" aria-labelledby="fin-title">
     <div className="airport-concourse wrap">
       <header className="fin-head"><p className="t-label fin-kicker"><AirplaneLandingIcon size={18}/>{text[0]}</p><h2 id="fin-title" className="t-display fin-title">{text[1]}</h2><p className="t-lede">{text[2]}</p></header>
@@ -113,11 +138,19 @@ export default function Finale() {
     </div>
     <Footer airport/>
   </section>
-  <section id="landing" className="airport-observation" aria-label="Airport observation deck" ref={trackRef} onPointerMove={pointer}>
+  <section id="landing" className="airport-observation" aria-label="Airport observation deck" ref={trackRef} onPointerMove={pointer} onKeyDown={keyDown}>
     <div className="airport-deck-heading"><span className="t-label">{text[4]}</span><span>{text[3]}</span></div>
-    <div className="airport-panorama"><canvas ref={canvasRef} aria-label="Distant airport with terminals, arriving aircraft and ground traffic"/>{!ready&&<p className="fin-loading">{failed?t('unavailable'):t('loading')}</p>}
-      <div className="airport-deck-live"><span className="airport-status-dot"/> {traffic.filter(r=>r.status!=='EXPECTED').map(r=><span key={r.call}>{r.call} · {r.status}</span>)}</div>
-      <span className="airport-deck-caption">SHUVAM INTERNATIONAL / THE NEXT CHAPTER IS OPEN</span>
+    <div className="airport-controls" aria-label="Airport camera controls">
+      <button type="button" ref={exploreRef} className="airport-explore" disabled={!ready} aria-pressed={exploring} aria-controls="airport-canvas" onClick={toggleExplore}>{exploring?ui.exit:ui.explore} <span aria-hidden="true">{exploring?'↩':'↗'}</span></button>
+      <div className="airport-view-presets">{['overview','runway','terminal','tower'].map(name=><button type="button" disabled={!ready} key={name} onClick={()=>view(name)}>{ui[name]}</button>)}</div>
+      <div className="airport-zoom-controls"><button type="button" disabled={!ready} aria-label={ui.zoomIn} onClick={()=>sceneRef.current?.zoom(.8)}>＋</button><button type="button" disabled={!ready} aria-label={ui.zoomOut} onClick={()=>sceneRef.current?.zoom(1.25)}>−</button></div>
+      <button type="button" disabled={!ready} aria-pressed={paused} onClick={()=>setPaused(!paused)}>{paused?ui.play:ui.pause}</button>
+    </div>
+    <p className="airport-control-help" id="airport-instructions">{exploring?ui.help:ui.idle}</p>
+    <div className={`airport-panorama${exploring?' is-exploring':''}`}><canvas id="airport-canvas" ref={canvasRef} tabIndex={exploring?0:-1} data-lenis-prevent={exploring?'true':undefined} aria-describedby="airport-instructions" aria-label="Interactive airport with terminals, arriving aircraft and ground traffic"/>{!ready&&<div className="fin-loading" role="status"><p>{failed?t('unavailable'):t('loading')}</p>{failed&&<button type="button" className="btn btn-ghost" onClick={()=>setRetry(n=>n+1)}>{ui.retry}</button>}</div>}
+      <div className={`airport-deck-live${paused?' is-paused':''}`}><span className="airport-status-dot"/>{paused&&<span>{ui.hold}</span>} {traffic.filter(r=>r.visible).map(r=><button type="button" key={r.call} aria-label={`${ui.choose}: ${r.call}`} aria-pressed={selected===r.call} onClick={()=>setSelected(selected===r.call?null:r.call)}>{r.call} · {r.status}</button>)}</div>
+      {flight&&<aside className="airport-flight-detail" aria-label={`${ui.choose}: ${flight.call}`}><button className="airport-detail-close" type="button" aria-label={ui.close} onClick={()=>setSelected(null)}>×</button><small>{ui.unit}</small><strong>{flight.call}</strong><p>{flight.from} → {flight.to}</p><dl><div><dt>GS</dt><dd>{flight.speed} kt</dd></div><div><dt>AGL</dt><dd>{flight.altitude} ft</dd></div><div><dt>RWY</dt><dd>{flight.call==='SHUV-ACB'?'09R':'27L'}</dd></div></dl><span>{flight.status}</span></aside>}
+      <span className="airport-deck-caption">SHUVAM INTERNATIONAL <small>{ui.hint}</small></span>
     </div>
     <div className="airport-deployment">{release.code} · {release.npt} · {release.shortCommit}</div>
   </section></>;

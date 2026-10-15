@@ -59,6 +59,9 @@ export function Term({ id, children, className = '' }) {
         if (e.pointerType === 'mouse') hide();
       }}
       onFocus={() => {
+        // A touch tap focuses before it clicks. Leave that tap to onClick,
+        // otherwise focus opens the card and the same tap closes it again.
+        if (!ref.current.matches(':focus-visible')) return;
         const r = ref.current.getBoundingClientRect();
         show(id, ref.current, r.left + r.width / 2);
       }}

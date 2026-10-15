@@ -44,7 +44,7 @@ export function scrollToTarget(target, opts = {}) {
   if (!el) return;
   const offset = opts.offset ?? -80;
   if (lenis) lenis.scrollTo(el, { offset, immediate: opts.duration === 0, duration: opts.duration ?? 1.4, easing: (t) => 1 - Math.pow(1 - t, 4) });
-  else window.scrollTo({top:Math.max(0,window.scrollY+el.getBoundingClientRect().top+offset),behavior:reducedMotion()?'auto':'smooth'});
+  else window.scrollTo({top:Math.max(0,window.scrollY+el.getBoundingClientRect().top+offset),behavior:opts.duration===0||reducedMotion()?'auto':'smooth'});
 }
 
 const scrollLocks = new Set();

@@ -14,18 +14,23 @@ import './contact.css';
 function Copy({ value, label, icon: Icon }) {
   const c=useCopy();
   const [done, setDone] = useState(false);
+  const resetTimer = useRef(null);
+  useEffect(() => () => clearTimeout(resetTimer.current), []);
   return (
     <button
       type="button"
       className="channel"
+      aria-label={done ? c('Copied to clipboard') : c('Copy {label}', { label: c(label) })}
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(value);
           setDone(true);
           sound.click();
-          setTimeout(() => setDone(false), 2000);
+          clearTimeout(resetTimer.current);
+          resetTimer.current = setTimeout(() => setDone(false), 2000);
         } catch {
           setDone(false);
+          toast(c('Clipboard unavailable'), `${c('Copy this manually:')} ${value}`);
         }
       }}
     >
@@ -160,7 +165,7 @@ function BoardingPass() {
               <button type="submit" className="btn btn-accent" disabled={state === 'sending'}>
                 {c(state === 'sending' ? 'Boarding' : 'Board')} <PaperPlaneTiltIcon size={17} weight="bold" />
               </button>
-              <p className="t-small text-ink-3"> <L text={"Your email is only used to reply."} /> </p>
+              <p className="t-small text-ink-3"> <L text={"Your email is only used to reply."} /> <L text={"Long messages fly free."} /></p>
             </div>
             {state === 'error' && (
               <p className="field-err" role="alert">
@@ -226,7 +231,7 @@ function PaperPlane() {
           {state === 'sending' ? c("Folding") : c("Fold and fly")} <PaperPlaneTiltIcon size={15} weight="bold" />
         </button>
         <p className="t-small text-ink-3" aria-live="polite">
-          {state === 'sent' ? c("It landed. Thank you.") : state === 'error' ? c("It crashed on takeoff. Try again in a moment.") : c("No name or email requested. Sent via FormSubmit.")}
+          {state === 'sent' ? c("It landed. Thank you.") : state === 'error' ? c("It crashed on takeoff. Try again in a moment.") : c("No name or email requested. No baggage fees, either.")}
         </p>
       </div>
     </form>

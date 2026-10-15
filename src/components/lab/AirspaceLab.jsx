@@ -113,7 +113,7 @@ export default function AirspaceLab() {
     };
     readColors();
     const mo = new MutationObserver(readColors);
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-season'] });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-season', 'data-palette', 'data-contrast'] });
 
     const resize = () => {
       const r = canvas.getBoundingClientRect();

@@ -19,6 +19,9 @@
 .nav.is-hidden {
   transform: translateY(-110%);
 }
+.nav:focus-within {
+  transform: translateY(0);
+}
 
 .nav-logo {
   display: grid;

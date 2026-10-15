@@ -11,6 +11,7 @@ import { useLang, useLocalize } from '../../i18n';
 import waypointOverlay from '../../i18n/content/waypoints';
 import projectOverlay from '../../i18n/content/projects';
 import jokeOverlay from '../../i18n/content/jokes';
+import { useResolvedTheme } from '../ThemeSync';
 const close = () => setState({ palette: false });
 const labels = {
   en: ['Ask or search', 'Sections, projects, or a question about Shuvam', 'Ask the local assistant', 'No matching flights. Try another search.', 'Passport', 'Tell me a joke', 'Switch theme', 'Answers use only the content on this site.'],
@@ -20,6 +21,7 @@ const labels = {
 export default function CommandPalette() {
   const open = useStore(s => s.palette);
   const lang = useLang();
+  const resolvedTheme = useResolvedTheme();
   const loc = useLocalize(waypointOverlay), lp = useLocalize(projectOverlay), lj = useLocalize(jokeOverlay);
   const [query, setQuery] = useState(''), [answer, setAnswer] = useState(null);
   const l = labels[lang];
@@ -39,7 +41,7 @@ export default function CommandPalette() {
     ...projects.map(p => ({ id: p.id, title: lp(p).title, detail: lp(p).category, run: () => setState({ palette: false, project: p.id }) })),
     { id: 'passport-command', title: l[4], run: () => setState({ palette: false, passport: true }) },
     { id: 'joke-command', title: l[5], run: () => { const j = randomJoke(); noteJoke(j.id); close(); toast(l[5], lj(j).text); } },
-    { id: 'theme-command', title: l[6], run: () => { setState(s => ({ themePref: s.themePref === 'night' ? 'day' : 'night' })); close(); } },
+    { id: 'theme-command', title: l[6], run: () => { setState({ themePref: resolvedTheme === 'night' ? 'day' : 'night' }); close(); } },
   ].filter(r => !q || `${r.title} ${r.detail || ''} ${r.id}`.toLowerCase().includes(q));
   const submit = e => {
     e.preventDefault();

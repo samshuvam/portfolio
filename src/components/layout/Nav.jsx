@@ -8,11 +8,12 @@ import { ScrollTrigger, scrollToTarget, lockScroll } from '../../lib/motion';
 import { findEgg } from '../../lib/eggs';
 import { sound } from '../../lib/sound';
 import LangSwitch from './LangSwitch';
-import { useT, useLocalize, localDigits } from '../../i18n';
+import { useT, useLocalize, useLang, localDigits } from '../../i18n';
 import dict from '../../i18n/ui/core';
 import overlay from '../../i18n/content/waypoints';
 import './nav.css';
-import { useResolvedTheme } from '../ThemeSync';
+import Appearance from './Appearance';
+import { appearanceLabels } from '../../lib/appearance';
 
 const links = waypoints.filter((w) => w.nav);
 
@@ -20,8 +21,9 @@ export default function Nav() {
   const t = useT(dict), loc = useLocalize(overlay);
   const [active, setActive] = useState('top');
   const [hidden, setHidden] = useState(false);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const appearanceLabel = (appearanceLabels[useLang()] || appearanceLabels.en).title;
   const themePref = useStore((s) => s.themePref);
-  const resolvedTheme = useResolvedTheme();
   const yap = useStore((s) => s.yap);
   const soundOn = useStore((s) => s.sound);
   const menu = useStore((s) => s.menu);
@@ -64,12 +66,6 @@ export default function Nav() {
     scrollToTarget(`#${id}`);
   };
 
-  const cycleTheme = () => {
-    const next = resolvedTheme === 'day' ? 'night' : 'day';
-    setState({ themePref: next });
-    sound.click();
-  };
-
   const toggleYap = () => {
     setState({ yap: !yap });
     if (!yap) findEgg('yap');
@@ -107,7 +103,7 @@ export default function Nav() {
               {t('nav.yap')}
             </button>
           </div>
-          <button type="button" className="icon-btn" onClick={cycleTheme} aria-label={t({auto:'nav.themeAuto',day:'nav.themeDay',night:'nav.themeNight'}[themePref])} title={t({auto:'nav.themeAuto',day:'nav.themeDay',night:'nav.themeNight'}[themePref])}>
+          <button type="button" className="icon-btn" onClick={() => setAppearanceOpen(true)} aria-label={appearanceLabel} aria-haspopup="dialog" title={appearanceLabel}>
             <ThemeIcon size={17} weight="bold" />
           </button>
           <button
@@ -149,9 +145,10 @@ export default function Nav() {
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setState({ sound: !soundOn })}>
             {soundOn ? t('nav.soundOn') : t('nav.soundOff')}
           </button>
-          <button type="button" className="btn btn-ghost btn-sm" aria-pressed={themePref === 'auto'} onClick={() => setState({themePref:'auto'})}>{t('nav.themeAuto')}</button>
+          <button type="button" className="btn btn-ghost btn-sm" aria-haspopup="dialog" onClick={() => { setState({ menu: false }); setAppearanceOpen(true); }}>{appearanceLabel}</button>
         </div>
       </div>
+      <Appearance open={appearanceOpen} onClose={() => setAppearanceOpen(false)} />
     </>
   );
 }

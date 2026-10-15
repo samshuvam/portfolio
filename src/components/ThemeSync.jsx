@@ -2,9 +2,10 @@ import { useLayoutEffect } from 'react';
 import { useWorld } from '../lib/world';
 import { useStore } from '../lib/store';
 import { seasonById } from '../data/seasons';
+import { PALETTES } from '../lib/appearance';
 
 // Resolves light/dark from the real sun over Lalitpur (unless the visitor
-// picked one), and paints the page in the current Nepali season's pigment.
+// picked one). Accent colour and reading contrast remain visitor choices.
 export function useResolvedTheme() {
   const world = useWorld();
   const pref = useStore((s) => s.themePref);
@@ -29,15 +30,19 @@ export default function ThemeSync() {
   const yap = useStore((s) => s.yap);
   const retro = useStore((s) => s.retro);
   const lang = useStore((s) => s.lang);
+  const palette = useStore((s) => s.palettePref);
+  const highContrast = useStore((s) => s.highContrast);
   const festival = world.festivals.isBirthday ? 'birthday' : world.festivals.active?.mode || '';
 
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = theme;
-    const a = theme === 'day' ? {fill:'#256449',ink:'#ffffff',fg:'#205d43'} : {fill:'#8fc9a5',ink:'#10241b',fg:'#a3d9b7'};
+    const a = (PALETTES[palette] || PALETTES.sky)[theme];
     root.style.setProperty('--accent', a.fill);
     root.style.setProperty('--accent-ink', a.ink);
     root.style.setProperty('--accent-fg', a.fg);
+    root.dataset.palette = palette;
+    root.dataset.contrast = highContrast ? 'high' : 'standard';
     root.dataset.season = season.id;
     root.dataset.festival = festival;
     root.dataset.phase = world.phase;
@@ -47,7 +52,7 @@ export default function ThemeSync() {
     root.dataset.lang = lang;
     const meta = document.querySelectorAll('meta[name="theme-color"]');
     meta.forEach((m) => m.setAttribute('content', theme === 'day' ? '#f2eee6' : '#0b0e19'));
-  }, [theme, season, festival, yap, retro, world.phase, lang]);
+  }, [theme, palette, highContrast, season, festival, yap, retro, world.phase, lang]);
 
   return null;
 }

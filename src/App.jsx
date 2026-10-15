@@ -41,22 +41,28 @@ const PlaneLayer = lazy(() => import('./three/PlaneLayer'));
 
 export default function App() {
   useAmbient();
-  const loaded=useStore(s=>s.loaded),anchored=useRef(false);
+  const loaded=useStore(s=>s.loaded),intro=useStore(s=>s.intro),anchored=useRef(false);
   useEffect(() => {
     startSmoothScroll();
   }, []);
   useEffect(()=>{
-    if(!loaded)return;
+    // The fog handoff sets loaded before it releases the scroll lock. Wait for
+    // its completion so a deep link is not consumed while Lenis is stopped.
+    if(!loaded||intro!=='done')return;
+    let active = true;
     const followHash=()=>{
-      const id=decodeURIComponent(location.hash.slice(1));
+      if (!active) return;
+      let id;
+      try { id=decodeURIComponent(location.hash.slice(1)); }
+      catch { return; }
       if(!id)return;
       const target=document.getElementById(id);
       if(target)scrollToTarget(target,{duration:0});
     };
-    if(!anchored.current){anchored.current=true;document.fonts.ready.then(followHash);}
+    if(!anchored.current)document.fonts.ready.then(()=>{if(active){anchored.current=true;followHash();}});
     window.addEventListener('hashchange',followHash);
-    return()=>window.removeEventListener('hashchange',followHash);
-  },[loaded]);
+    return()=>{active=false;window.removeEventListener('hashchange',followHash);};
+  },[loaded,intro]);
 
   return (
     <>

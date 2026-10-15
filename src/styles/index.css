@@ -2,8 +2,8 @@
 
 /* ------------------------------------------------------------------------
    Tokens. The theme flips between lokta paper (day) and Mithila indigo
-   (night) with the real sun over Lalitpur. --accent is set from the
-   current Nepali season by ThemeSync.jsx.
+   (night) with the real sun over Lalitpur. ThemeSync.jsx applies the
+   visitor's accent palette without changing the seasonal scenery.
    ------------------------------------------------------------------------ */
 
 :root {
@@ -15,9 +15,9 @@
   --font-deva: 'Tiro Devanagari Hindi', 'Noto Serif Devanagari', serif;
   --font-tirhuta: 'Noto Sans Tirhuta', serif;
   --font-tibetan: 'Noto Serif Tibetan', serif;
-  --accent: #256449;
+  --accent: #285b86;
   --accent-ink: #ffffff;
-  --accent-fg: #205d43;
+  --accent-fg: #204d73;
   --radius-card: 22px;
   --radius-input: 14px;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -47,8 +47,8 @@
   --surface: #f8f5ef;
   --surface-2: #fffdf8;
   --ink: #16181f;
-  --ink-2: #4a4d57;
-  --ink-3: #74767e;
+  --ink-2: #414955;
+  --ink-3: #5c6470;
   --line: rgb(22 24 31 / 0.12);
   --line-strong: rgb(22 24 31 / 0.24);
   --shadow: 0 1px 0 rgb(255 255 255 / 0.6) inset, 0 18px 40px -22px rgb(74 52 18 / 0.35), 0 2px 6px -2px rgb(74 52 18 / 0.12);
@@ -59,14 +59,17 @@
 }
 
 :root[data-theme='night'] {
+  --accent: #9ac8f4;
+  --accent-ink: #122636;
+  --accent-fg: #b7dcff;
   --bg: #0b0e19;
   --bg-2: #10142a;
   --bg-3: #181d38;
   --surface: #121731;
   --surface-2: #171d3c;
   --ink: #ece7dc;
-  --ink-2: #b1b3c3;
-  --ink-3: #7f8298;
+  --ink-2: #c1c9d5;
+  --ink-3: #a2afbf;
   --line: rgb(236 231 220 / 0.1);
   --line-strong: rgb(236 231 220 / 0.22);
   --shadow: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 24px 48px -24px rgb(0 0 0 / 0.7);

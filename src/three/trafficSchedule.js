@@ -1,3 +1,5 @@
+import { AIRPORT_TIMING, sampleAirportFlight } from './airportMotion.js';
+
 // Seconds of visible simulation time, never scroll position.
 export const TRAFFIC = [
   {call:'SHUV-15937',from:'Pokhara',to:'Lalitpur'},
@@ -18,7 +20,12 @@ export function airportTraffic(seconds){
 // Observation-deck traffic: two independently staggered background flights.
 // SUV-1478 belongs to the page's cruise layer and never enters this schedule.
 export function observationTraffic(seconds,slot){
-  const elapsed=Math.max(0,seconds),cycle=96,local=(elapsed+slot*40)%cycle;
-  const flight=TRAFFIC[(Math.floor((elapsed+slot*40)/cycle)*2+slot)%TRAFFIC.length],depart=flight.call==='SHUV-ACB',p=local/72,visible=local<72;
-  return {flight,depart,p,visible,status:!visible?'EXPECTED':depart?(p<.45?'TAXI / 09R':'DEPARTING'):p<.58?'ON APPROACH':p<.72?'LANDED':'TAXI / TERMINAL'};
+  const safeSeconds=Number.isFinite(seconds)?Math.max(0,seconds):0;
+  const lane=slot===1?1:0,cycle=AIRPORT_TIMING.cycle,clock=safeSeconds+lane*AIRPORT_TIMING.slotOffset,local=clock%cycle;
+  const flight=TRAFFIC[(Math.floor(clock/cycle)*2+lane)%TRAFFIC.length],depart=flight.call==='SHUV-ACB';
+  const duration=depart?AIRPORT_TIMING.departureVisible:AIRPORT_TIMING.arrivalVisible;
+  const entry={flight,depart,slot:lane,elapsed:local,p:Math.min(1,local/duration),visible:local<duration};
+  const {phase}=sampleAirportFlight(entry);
+  const labels={approach:'ON APPROACH',flare:'FINAL / 27L',rollout:'LANDED',taxi:'TAXI / TERMINAL',parked:'AT STAND','takeoff-roll':'DEPARTING / 09R',rotation:'ROTATING',departing:'DEPARTING'};
+  return {...entry,status:entry.visible?labels[phase]:'EXPECTED'};
 }
