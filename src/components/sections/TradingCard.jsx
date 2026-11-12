@@ -1,10 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import {
   AirplaneTiltIcon,
+  ArrowsClockwiseIcon,
   BowlSteamIcon,
   ChatCircleDotsIcon,
   CoffeeIcon,
   CpuIcon,
+  ScanIcon,
+  SparkleIcon,
   StarIcon,
   TimerIcon,
   WifiSlashIcon,
@@ -15,17 +18,16 @@ import { getLenis, reducedMotion, scrollState } from '../../lib/motion';
 import { useWorld } from '../../lib/world';
 import { useWeather } from '../../lib/weather';
 import { sound } from '../../lib/sound';
+import { findEgg, noteJoke, toast } from '../../lib/eggs';
 import { useT, useLang, useLocalize, localDigits } from '../../i18n';
 import dict from '../../i18n/ui/about';
 import festivalOverlay from '../../i18n/content/festivals';
 import './tradingcard.css';
 
-// Shuvam's own collectible card in a clear graded slab, hanging from a
-// lanyard. The lanyard is a small verlet rope; the slab is a stick hung from
-// its last point, so it swings like a pendulum. Drag it, let go, it settles.
-// It also sways with the live wind speed in Lalitpur.
+// Shuvam's collectible ID card in a clear graded slab, hanging from a Verlet
+// lanyard. Drag it, swing it in Lalitpur's real wind, inspect it under humorous
+// X-Ray & UV blacklight, feed it momos, or pour masala chiya.
 
-// Slab geometry in unscaled px. The card inside keeps the 63:88 ratio.
 const BASE = { w: 300, h: 488, hole: 10 };
 const ROPE_SEGMENTS = 9;
 const GRAVITY = 1900;
@@ -33,7 +35,98 @@ const STEP = 1 / 60;
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-// A deterministic QR-like pattern (decorative, not a real code).
+const XRAY_JOKES = {
+  en: [
+    {
+      zone: 'CRANIUM SCAN',
+      line1: '98% OVERTHINKING "HI" · 47 OPEN TABS',
+      line2: 'PLANE RADAR: ALWAYS ON · SLEEP: LoRA MODE',
+    },
+    {
+      zone: 'THORAX SCAN',
+      line1: 'CORE REACTOR: 100% MASALA CHIYA ☕',
+      line2: 'SEAT 1B STATUS: STILL OPEN (SUBTLE)',
+    },
+    {
+      zone: 'CARGO BAY SCAN',
+      line1: '14 STEAMED MOMOS DETECTED 🥟',
+      line2: 'SPICY ACHAR RESERVES: CRITICAL · CAP: ∞',
+    },
+  ],
+  ne: [
+    {
+      zone: 'दिमाग स्क्यान',
+      line1: '९८% "हाई" मा अति-सोचाइ · ४७ खुला ट्याब',
+      line2: 'प्लेन राडार: सधैँ अन · निद्रा: LoRA मोड',
+    },
+    {
+      zone: 'मुटु स्क्यान',
+      line1: 'मुख्य इन्जिन: १००% मसला चिया ☕',
+      line2: 'सिट 1B: अझै खाली छ (सूक्ष्म सूचना)',
+    },
+    {
+      zone: 'पेट स्क्यान',
+      line1: '१४ वटा तातो मम भेटियो 🥟',
+      line2: 'पिरो अचार स्तर: उच्च · क्षमता: ∞',
+    },
+  ],
+  mai: [
+    {
+      zone: 'मस्तिष्क स्क्यान',
+      line1: '९८% "प्रणाम" पर अति-सोच · ४७ टा ट्याब',
+      line2: 'प्लेन राडार: सदिखन चालू · नीन: LoRA मोड',
+    },
+    {
+      zone: 'हृदय स्क्यान',
+      line1: 'मुख्य इन्जिन: १००% मसाला चाह ☕',
+      line2: 'सीट 1B: एखनो खाली अछि',
+    },
+    {
+      zone: 'उदर स्क्यान',
+      line1: '१४ टा गरम मम भेटल 🥟',
+      line2: 'तीख अचार भण्डार: भरपूर · क्षमता: ∞',
+    },
+  ],
+};
+
+const QR_SCANS = {
+  en: [
+    'Boarding code. Tap QR to scan.',
+    'TSA SCAN: 0 BUGS, 14 STEAMED MOMOS 🥟',
+    'GATE JKR-27: CLEARED FOR TRILINGUAL YAP',
+    'BAGGAGE: 1 GPU, 2 IEEE PAPERS, EXTRA ACHAR',
+    'SEAT 1B MANIFEST: RESERVED · AWAITING CO-PILOT',
+  ],
+  ne: [
+    'बोर्डिङ कोड। स्क्यान गर्न QR थिच्नुहोस्।',
+    'सुरक्षा जाँच: ० बग, १४ तातो मम भेटियो 🥟',
+    'गेट JKR-27: तीन भाषामा गफ गर्न अनुमति',
+    'झोला: १ ल्यापटप, २ शोधपत्र र पिरो अचार',
+    'सिट 1B विवरण: सह-यात्रीको प्रतीक्षामा',
+  ],
+  mai: [
+    'बोर्डिंग कोड। स्क्यान लेल QR दबाउ।',
+    'जाँच रिपोर्ट: ० बग, १४ गरम मम भेटल 🥟',
+    'गेट JKR-27: तीन भाषामे गप्प करबाक अनुमति',
+    'सामान: १ ल्यापटप, २ शोधपत्र आ अचार',
+    'सीट 1B विवरण: सह-यात्रीक प्रतीक्षामे',
+  ],
+};
+
+const GRADES = [
+  ['GEM MINT', '10'],
+  ['PRISTINE', '10+'],
+  ['MOMO FOIL', '11'],
+  ['MYTHIC', '∞'],
+];
+
+const DOCK_LABELS = {
+  en: { flip: 'Flip ID', uv: 'UV X-Ray', momo: 'Feed Momo', chiya: 'Sip Chiya' },
+  ne: { flip: 'पल्टाउनुहोस्', uv: 'एक्स-रे / UV', momo: 'मम खुवाउनुहोस्', chiya: 'चिया पिलाउनुहोस्' },
+  mai: { flip: 'पलटू', uv: 'एक्स-रे / UV', momo: 'मम खुआउ', chiya: 'चाह पियाउ' },
+};
+
+// Deterministic decorative QR path.
 function qrPath(seed = 'SUV-1478', n = 21) {
   let h = 2166136261;
   for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
@@ -44,7 +137,11 @@ function qrPath(seed = 'SUV-1478', n = 21) {
     return ((h >>> 0) % 1000) / 1000;
   };
   const finder = (x, y) => {
-    for (const [fx, fy] of [[0, 0], [n - 7, 0], [0, n - 7]]) {
+    for (const [fx, fy] of [
+      [0, 0],
+      [n - 7, 0],
+      [0, n - 7],
+    ]) {
       const dx = x - fx;
       const dy = y - fy;
       if (dx >= 0 && dx < 7 && dy >= 0 && dy < 7) {
@@ -66,7 +163,6 @@ function qrPath(seed = 'SUV-1478', n = 21) {
 }
 const QR = qrPath();
 
-// Barcode bars for the back label, also deterministic.
 const BARCODE = (() => {
   let x = 0;
   let d = '';
@@ -79,7 +175,6 @@ const BARCODE = (() => {
   return { d, w: x };
 })();
 
-// Two fish facing each other: the Mithila symbol of good fortune.
 function Fish({ flip = false }) {
   return (
     <g transform={flip ? 'translate(100 0) scale(-1 1)' : undefined}>
@@ -116,8 +211,11 @@ function Energy({ children, tone = 'a' }) {
   );
 }
 
-function Front({ t, lang }) {
+function Front({ t, lang, hp, yapDmg, momoDmg, xrayZone, uvMode }) {
   const d = (v) => localDigits(v, lang);
+  const jokes = XRAY_JOKES[lang] || XRAY_JOKES.en;
+  const activeJoke = jokes[xrayZone] || jokes[0];
+
   return (
     <div className="tc-face tc-front">
       <div className="tc-front-inner">
@@ -126,9 +224,9 @@ function Front({ t, lang }) {
             <span className="tc-stage-tag">{t('cStage')}</span>
             <strong className="tc-name">{t('cName')}</strong>
           </div>
-          <div className="tc-hp">
+          <div className={`tc-hp ${hp > 120 ? 'is-boosted' : ''}`}>
             <small>HP</small>
-            <b>{d(120)}</b>
+            <b>{hp >= 999 ? '999+' : d(hp)}</b>
             <span className="tc-type-orb" title={t('cType')}>
               <AirplaneTiltIcon weight="fill" aria-hidden="true" />
             </span>
@@ -147,7 +245,8 @@ function Front({ t, lang }) {
             loading="lazy"
             decoding="async"
           />
-          {/* Reel 00:06-00:07 Liquid Metaball X-Ray Blueprint Reveal Lens */}
+
+          {/* Humorous Multi-Zone Airport-Security X-Ray Blueprint Lens */}
           <div className="tc-xray" aria-hidden="true">
             <img
               src={portrait.src}
@@ -158,17 +257,55 @@ function Front({ t, lang }) {
               decoding="async"
             />
             <svg className="tc-xray-hud" viewBox="0 0 240 160" preserveAspectRatio="none">
-              <circle cx="120" cy="64" r="38" fill="none" stroke="#7ee8d2" strokeWidth="1" strokeDasharray="4 3" />
-              <circle cx="120" cy="64" r="54" fill="none" stroke="#7ee8d2" strokeWidth="0.7" opacity="0.55" />
-              <path d="M120 14v18M120 96v18M70 64h18M152 64h18" stroke="#7ee8d2" strokeWidth="1" />
-              <text x="10" y="18" fill="#7ee8d2" fontSize="8.5" fontFamily="var(--font-mono)" fontWeight="700">
-                XRAY // SUV-1478
+              {/* Ribcage / comical anatomy blueprint lines */}
+              <g stroke="#7ee8d2" fill="none" opacity="0.58">
+                {/* Brain thought-gears & tiny airplane */}
+                <ellipse cx="120" cy="40" rx="26" ry="18" strokeWidth="0.9" strokeDasharray="3 2" />
+                <path d="M111 38l16-4-7 9-2-4-7-1z" fill="#7ee8d2" opacity="0.75" />
+                {/* Spine & rib arcs */}
+                <path d="M120 60v52" strokeWidth="1.1" strokeDasharray="2 2" />
+                <path d="M96 74q24-8 48 0M93 85q27-8 54 0M97 96q23-7 46 0" strokeWidth="0.9" />
+                {/* Heart masala chiya cup */}
+                <rect x="125" y="73" width="12" height="11" rx="2" stroke="#ffd166" strokeWidth="1.1" />
+                <path d="M137 75h3a2.5 2.5 0 0 1 0 5h-3M128 70q1-4 3-2M133 70q1-4 3-2" stroke="#ffd166" strokeWidth="0.9" />
+                {/* Stomach momo stash */}
+                <ellipse cx="120" cy="116" rx="28" ry="12" stroke="#9ef08a" strokeWidth="0.95" strokeDasharray="3 2" />
+                <circle cx="109" cy="116" r="4.2" fill="#9ef08a" opacity="0.65" />
+                <circle cx="120" cy="117" r="4.2" fill="#9ef08a" opacity="0.65" />
+                <circle cx="131" cy="116" r="4.2" fill="#9ef08a" opacity="0.65" />
+              </g>
+
+              {/* Active target reticle */}
+              <circle
+                cx="120"
+                cy={xrayZone === 0 ? 40 : xrayZone === 1 ? 80 : 116}
+                r="22"
+                fill="none"
+                stroke="#ffe07d"
+                strokeWidth="1.1"
+                strokeDasharray="4 2.5"
+              />
+
+              {/* Top scanner header */}
+              <rect x="0" y="0" width="240" height="20" fill="rgb(5 16 24 / 0.78)" />
+              <text x="8" y="13.5" fill="#7ee8d2" fontSize="7.6" fontFamily="var(--font-mono)" fontWeight="700">
+                XRAY // {activeJoke.zone}
               </text>
-              <text x="10" y="148" fill="#ffffff" fontSize="8" fontFamily="var(--font-mono)">
-                BIO-MEM 94.2% · RAG +203%
+              <text x="232" y="13.5" textAnchor="end" fill="#ffe07d" fontSize="7.2" fontFamily="var(--font-mono)">
+                SUV-1478
+              </text>
+
+              {/* Bottom comical diagnostic readout */}
+              <rect x="0" y="128" width="240" height="32" fill="rgb(5 16 24 / 0.86)" />
+              <text x="8" y="140.5" fill="#ffffff" fontSize="7.3" fontFamily="var(--font-mono)" fontWeight="700">
+                {activeJoke.line1}
+              </text>
+              <text x="8" y="152.5" fill="#9ef08a" fontSize="6.7" fontFamily="var(--font-mono)">
+                {activeJoke.line2}
               </text>
             </svg>
           </div>
+
           <span className="tc-holo" aria-hidden="true" />
           <span className="tc-sparkle" aria-hidden="true" />
           <span className="tc-art-type">{t('cType')}</span>
@@ -196,7 +333,7 @@ function Front({ t, lang }) {
               <strong>{t('m1Name')}</strong>
               <small>{d(t('m1Text'))}</small>
             </span>
-            <b className="tc-dmg">{d(203)}</b>
+            <b className="tc-dmg">{yapDmg >= 999 ? '∞' : d(yapDmg)}</b>
           </li>
           <li>
             <span className="tc-cost">
@@ -208,7 +345,7 @@ function Front({ t, lang }) {
               <strong>{t('m2Name')}</strong>
               <small>{t('m2Text')}</small>
             </span>
-            <b className="tc-dmg">{d(100)}</b>
+            <b className="tc-dmg">{d(momoDmg)}</b>
           </li>
         </ul>
 
@@ -247,13 +384,22 @@ function Front({ t, lang }) {
           </span>
           <span className="tc-edition">{d(t('edition'))}</span>
         </footer>
+
+        {/* UV Blacklight Secret Invisible-Ink Layer */}
+        {uvMode && (
+          <div className="tc-uv-ink" aria-hidden="true">
+            <span className="tc-uv-note tc-uv-top">★ KANYA (VIRGO) SEAL · 1PX OFF = ILLEGAL</span>
+            <span className="tc-uv-note tc-uv-mid">✈ DO NOT DISTURB IF EATING MOMOS</span>
+            <span className="tc-uv-note tc-uv-bot">⚡ FUELED BY CHIYA &amp; 2AM COMMITS</span>
+          </div>
+        )}
       </div>
       <span className="tc-glare" aria-hidden="true" />
     </div>
   );
 }
 
-function Back({ t, lang }) {
+function Back({ t, lang, qrIndex, uvMode }) {
   const d = (v) => localDigits(v, lang);
   const rows = [
     ['bBorn', 'bBornVal'],
@@ -262,6 +408,9 @@ function Back({ t, lang }) {
     ['bRashi', 'bRashiVal'],
     ['bColour', 'bColourVal'],
   ];
+  const scans = QR_SCANS[lang] || QR_SCANS.en;
+  const qrLine = scans[qrIndex % scans.length];
+
   return (
     <div className="tc-face tc-back">
       <MithilaFrame />
@@ -287,15 +436,20 @@ function Back({ t, lang }) {
             </div>
           ))}
         </dl>
-        <div className="tc-back-code">
+        <div className={`tc-back-code ${qrIndex > 0 ? 'is-scanned' : ''}`}>
           <svg viewBox="-1 -1 23 23" className="tc-qr" aria-hidden="true">
             <path d={QR} />
           </svg>
           <p>
-            <b>SUV-1478</b>
-            <span>{t('bCode')}</span>
+            <b>SUV-1478 · GATE JKR</b>
+            <span>{qrLine}</span>
           </p>
         </div>
+        {uvMode && (
+          <div className="tc-uv-ink tc-uv-back" aria-hidden="true">
+            <span className="tc-uv-stamp">VERIFIED AUTHENTIC HUMAN · NO HALLUCINATIONS</span>
+          </div>
+        )}
       </div>
       <span className="tc-glare" aria-hidden="true" />
     </div>
@@ -335,9 +489,24 @@ export default function TradingCard() {
   const pegRef = useRef(null);
   const sim = useRef(null);
   const wake = useRef(() => {});
+
   const [flipped, setFlipped] = useState(false);
   const [announce, setAnnounce] = useState('');
   const [coarse, setCoarse] = useState(false);
+
+  // Playful interactive state & easter eggs
+  const [uvMode, setUvMode] = useState(false);
+  const [xrayZone, setXrayZone] = useState(0);
+  const [momoCount, setMomoCount] = useState(0);
+  const [chiyaCount, setChiyaCount] = useState(0);
+  const [gradeIdx, setGradeIdx] = useState(0);
+  const [qrIndex, setQrIndex] = useState(0);
+  const [bursts, setBursts] = useState([]);
+
+  const uvRef = useRef(false);
+  uvRef.current = uvMode;
+  const zoneRef = useRef(0);
+  zoneRef.current = xrayZone;
 
   const wind = weather?.wind ?? null;
   const windRef = useRef(0);
@@ -345,6 +514,21 @@ export default function TradingCard() {
 
   const active = world.festivals?.active;
   const fest = active ? locFest(active, active.id) : null;
+
+  const spawnBurst = (emoji) => {
+    const id = Date.now() + Math.random();
+    const items = Array.from({ length: 5 }, (_, i) => ({
+      id: `${id}-${i}`,
+      emoji,
+      dx: (i - 2) * 28 + (Math.random() - 0.5) * 18,
+      dy: -55 - Math.random() * 45,
+      rot: (Math.random() - 0.5) * 45,
+    }));
+    setBursts((prev) => [...prev.slice(-10), ...items]);
+    window.setTimeout(() => {
+      setBursts((prev) => prev.filter((b) => !b.id.startsWith(`${id}-`)));
+    }, 950);
+  };
 
   const flippedRef = useRef(false);
   const flip = () => {
@@ -355,15 +539,99 @@ export default function TradingCard() {
     sound.whoosh(0.3);
     const s = sim.current;
     if (s) {
-      // A flip is a little twist of the wrist: nudge the slab sideways.
-      s.c.px += (Math.random() > 0.5 ? 1 : -1) * 3 * s.scale;
+      s.c.px += (Math.random() > 0.5 ? 1 : -1) * 3.5 * s.scale;
       wake.current();
     }
   };
 
-  // The pointer logic lives in a mount-only effect; it calls the latest flip.
-  const flipRef = useRef(flip);
-  flipRef.current = flip;
+  const tapSlabAt = (nx, ny) => {
+    // Back QR tap zone -> cycle airport security scan joke!
+    if (flippedRef.current && ny > 0.72) {
+      sound.click();
+      setQrIndex((q) => {
+        const next = q + 1;
+        noteJoke(`tc-qr-${next % 4}`);
+        return next;
+      });
+      const s = sim.current;
+      if (s) {
+        s.c.py -= 2.5 * s.scale;
+        wake.current();
+      }
+      return;
+    }
+    // Front top-right GEM MINT grade badge tap -> cycle mythic grades!
+    if (!flippedRef.current && ny < 0.19 && nx > 0.62) {
+      sound.click();
+      setGradeIdx((g) => (g + 1) % GRADES.length);
+      spawnBurst('✨');
+      noteJoke('tc-grade');
+      return;
+    }
+    // If UV X-Ray is locked on front, tapping the portrait cycles the body scan zone
+    if (!flippedRef.current && uvRef.current && ny >= 0.22 && ny <= 0.54) {
+      sound.click();
+      setXrayZone((z) => (z + 1) % 3);
+      return;
+    }
+    flip();
+  };
+
+  const tapSlabRef = useRef(tapSlabAt);
+  tapSlabRef.current = tapSlabAt;
+
+  const toggleUv = () => {
+    sound.click();
+    setUvMode((prev) => {
+      const next = !prev;
+      if (next) {
+        noteJoke('tc-xray');
+        setXrayZone((z) => (z + 1) % 3);
+      }
+      return next;
+    });
+    wake.current();
+  };
+
+  const feedMomo = () => {
+    sound.click();
+    spawnBurst('🥟');
+    const s = sim.current;
+    if (s) {
+      s.c.py -= 6.5 * s.scale;
+      s.c.px += (Math.random() - 0.5) * 8 * s.scale;
+      wake.current();
+    }
+    setMomoCount((c) => {
+      const next = c + 1;
+      if (next === 3) setGradeIdx(2);
+      if (next === 5) {
+        if (!findEgg('momo')) {
+          toast('Momo Overdrive! 🥟', 'HP maxed to 999+. Plate cleared in Lalitpur.', 'egg');
+        }
+      }
+      return next;
+    });
+  };
+
+  const sipChiya = () => {
+    sound.click();
+    spawnBurst('☕');
+    const s = sim.current;
+    if (s) {
+      s.c.px -= 4.5 * s.scale;
+      wake.current();
+    }
+    setChiyaCount((c) => {
+      const next = c + 1;
+      if (next === 3) {
+        if (!findEgg('chiya')) {
+          toast('Masala Chiya Boost ☕', 'Trilingual Yap output overclocked to ∞.', 'egg');
+        }
+      }
+      return next;
+    });
+  };
 
   const nudge = (dir) => {
     const s = sim.current;
@@ -438,7 +706,11 @@ export default function TradingCard() {
       time += dt;
       const g = GRAVITY * s.scale;
       const k = Math.min(30, windRef.current) / 30;
-      const gust = (Math.sin(time * 0.9) * 0.55 + Math.sin(time * 2.3 + 1.3) * 0.25 + Math.sin(time * 0.37 + 2) * 0.5 + 0.25) * k * 170 * s.scale;
+      const gust =
+        (Math.sin(time * 0.9) * 0.55 + Math.sin(time * 2.3 + 1.3) * 0.25 + Math.sin(time * 0.37 + 2) * 0.5 + 0.25) *
+        k *
+        170 *
+        s.scale;
       const pts = s.pts;
       for (let i = 1; i < pts.length; i++) {
         const p = pts[i];
@@ -538,12 +810,16 @@ export default function TradingCard() {
       const myPct = s.hover ? clamp((s.hover.y + 0.55) * 65, 10, 90) : 50;
       tilt.style.setProperty('--mx', `${mxPct.toFixed(1)}%`);
       tilt.style.setProperty('--my', `${myPct.toFixed(1)}%`);
-      tilt.style.setProperty('--xray-r', s.hover ? '42%' : '0%');
+      const showXray = uvRef.current || Boolean(s.hover);
+      tilt.style.setProperty('--xray-r', uvRef.current ? '85%' : showXray ? '46%' : '0%');
 
       const d = smoothPath(s.pts);
       strapRef.current?.setAttribute('d', d);
       edgeRef.current?.setAttribute('d', d);
-      clipRef.current?.setAttribute('transform', `translate(${end.x.toFixed(2)} ${end.y.toFixed(2)}) rotate(${((angle * 180) / Math.PI).toFixed(2)}) scale(${s.scale.toFixed(3)})`);
+      clipRef.current?.setAttribute(
+        'transform',
+        `translate(${end.x.toFixed(2)} ${end.y.toFixed(2)}) rotate(${((angle * 180) / Math.PI).toFixed(2)}) scale(${s.scale.toFixed(3)})`,
+      );
     };
 
     const energy = () => {
@@ -579,7 +855,11 @@ export default function TradingCard() {
     };
 
     const start = () => {
-      if (reduce || raf || !visible || document.hidden) return;
+      if (reduce) {
+        render();
+        return;
+      }
+      if (raf || !visible || document.hidden) return;
       calmFrames = 0;
       last = 0;
       raf = requestAnimationFrame(frame);
@@ -624,12 +904,15 @@ export default function TradingCard() {
     const onDown = (e) => {
       if (reduce || e.button > 0) return;
       const p = local(e);
+      const r = rig.getBoundingClientRect();
       s.drag = {
         id: e.pointerId,
         ox: s.c.x - p.x,
         oy: s.c.y - p.y,
         sx: e.clientX,
         sy: e.clientY,
+        nx: clamp((e.clientX - r.left) / Math.max(1, r.width), 0, 1),
+        ny: clamp((e.clientY - r.top) / Math.max(1, r.height), 0, 1),
         at: performance.now(),
         moved: false,
         tx: s.c.x,
@@ -647,10 +930,18 @@ export default function TradingCard() {
     const onMove = (e) => {
       if (e.pointerType === 'mouse' && !s.drag) {
         const r = rig.getBoundingClientRect();
+        const relY = clamp((e.clientY - r.top) / Math.max(1, r.height), 0, 1);
         s.hover = {
           x: clamp(((e.clientX - r.left) / r.width) * 2 - 1, -1, 1),
-          y: clamp(((e.clientY - r.top) / r.height) * 2 - 1, -1, 1),
+          y: clamp(relY * 2 - 1, -1, 1),
         };
+        // Update humorous anatomical X-ray zone based on vertical scan position across portrait
+        const nextZone = relY < 0.34 ? 0 : relY < 0.44 ? 1 : 2;
+        if (nextZone !== zoneRef.current) {
+          zoneRef.current = nextZone;
+          setXrayZone(nextZone);
+          noteJoke('tc-xray-hover');
+        }
         start();
       }
       const dr = s.drag;
@@ -684,7 +975,7 @@ export default function TradingCard() {
       c.px = c.x - vx;
       c.py = c.y - vy;
       const quick = performance.now() - dr.at < 450;
-      if (!cancelled && !dr.moved && quick) flipRef.current();
+      if (!cancelled && !dr.moved && quick) tapSlabRef.current(dr.nx, dr.ny);
       else if (dr.moved) sound.flap();
       start();
     };
@@ -729,7 +1020,7 @@ export default function TradingCard() {
 
   useEffect(() => {
     wake.current();
-  }, [wind]);
+  }, [wind, uvMode]);
 
   const onKeyDown = (e) => {
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -738,10 +1029,15 @@ export default function TradingCard() {
     }
   };
 
+  const hp = momoCount >= 5 ? 999 : 120 + momoCount * 40;
+  const momoDmg = 100 + momoCount * 50;
+  const yapDmg = chiyaCount >= 3 ? 999 : 203 + chiyaCount * 110;
+  const [gradeTitle, gradeNum] = GRADES[gradeIdx];
+  const dock = DOCK_LABELS[lang] || DOCK_LABELS.en;
   const windText = wind == null ? null : wind >= 2 ? t('wind', { n: localDigits(Math.round(wind), lang) }) : t('windCalm');
 
   return (
-    <div className={`tc ${flipped ? 'is-flipped' : ''}`}>
+    <div className={`tc ${flipped ? 'is-flipped' : ''} ${uvMode ? 'is-uv' : ''}`}>
       <div ref={stageRef} className="tc-stage">
         {active?.id === 'dashain' && <Kite />}
         <svg className="tc-lanyard" aria-hidden="true">
@@ -752,7 +1048,7 @@ export default function TradingCard() {
           <path ref={strapRef} className="tc-strap" d="M0 0" />
           <text className="tc-strap-print" dy="0.34em">
             <textPath href={`#${ropeId}`} startOffset="4">
-              SUV-1478 · SUVMITH AIR · SUV-1478 · SUVMITH AIR · SUV-1478
+              SUV-1478 · SUVMITH AIR · KANYA (VIRGO) · SUV-1478 · SUVMITH AIR
             </textPath>
           </text>
           <g ref={clipRef} className="tc-clip">
@@ -761,6 +1057,20 @@ export default function TradingCard() {
             <circle cx="0" cy="0" r="6.5" className="tc-clip-ring" />
           </g>
         </svg>
+
+        {bursts.length > 0 && (
+          <div className="tc-burst-layer" aria-hidden="true">
+            {bursts.map((b) => (
+              <span
+                key={b.id}
+                className="tc-burst-item"
+                style={{ '--dx': `${b.dx}px`, '--dy': `${b.dy}px`, '--rot': `${b.rot}deg` }}
+              >
+                {b.emoji}
+              </span>
+            ))}
+          </div>
+        )}
 
         <div ref={rigRef} className="tc-rig" role="group" aria-roledescription="trading card" aria-label={t('cardAria')}>
           <div ref={tiltRef} className="tc-tilt">
@@ -774,9 +1084,9 @@ export default function TradingCard() {
                     <span>{localDigits(t('slabLine'), lang)}</span>
                     <span>{localDigits(t('slabType'), lang)}</span>
                   </div>
-                  <div className="tc-label-grade">
-                    <span>{t('grade')}</span>
-                    <b>{localDigits(10, lang)}</b>
+                  <div className={`tc-label-grade ${gradeIdx > 0 ? 'is-mythic' : ''}`} title="Tap to cycle grade">
+                    <span>{gradeIdx === 0 ? t('grade') : gradeTitle}</span>
+                    <b>{gradeNum === '∞' ? '∞' : localDigits(gradeNum, lang)}</b>
                   </div>
                   {fest && (
                     <span className={`tc-sticker tc-sticker-${active.id}`}>
@@ -785,10 +1095,19 @@ export default function TradingCard() {
                   )}
                 </div>
                 <div className="tc-well">
-                  <Front t={t} lang={lang} />
+                  <Front
+                    t={t}
+                    lang={lang}
+                    hp={hp}
+                    yapDmg={yapDmg}
+                    momoDmg={momoDmg}
+                    xrayZone={xrayZone}
+                    uvMode={uvMode}
+                  />
                 </div>
                 <span className="tc-slab-shine" aria-hidden="true" />
               </div>
+
               <div className="tc-slab tc-slab-back" aria-hidden={!flipped || undefined}>
                 <span className="tc-hole" aria-hidden="true" />
                 <div className="tc-label tc-label-back" aria-hidden="true">
@@ -801,7 +1120,7 @@ export default function TradingCard() {
                   </span>
                 </div>
                 <div className="tc-well">
-                  <Back t={t} lang={lang} />
+                  <Back t={t} lang={lang} qrIndex={qrIndex} uvMode={uvMode} />
                 </div>
                 <span className="tc-slab-shine" aria-hidden="true" />
               </div>
@@ -812,12 +1131,39 @@ export default function TradingCard() {
             className="tc-hit"
             aria-label={flipped ? t('flipToFront') : t('flipToBack')}
             onClick={(e) => {
-              if (e.detail === 0) flip();
+              if (e.detail === 0 || reducedMotion()) flip();
             }}
             onKeyDown={onKeyDown}
           />
         </div>
       </div>
+
+      {/* Interactive Collector Dock: Flip, UV X-Ray, Feed Momo, Sip Chiya */}
+      <div className="tc-dock" role="group" aria-label="ID Card gadgets">
+        <button type="button" className="tc-dock-btn" onClick={flip}>
+          <ArrowsClockwiseIcon size={14} weight="bold" aria-hidden="true" />
+          <span>{dock.flip}</span>
+        </button>
+        <button type="button" className="tc-dock-btn" aria-pressed={uvMode} onClick={toggleUv}>
+          <ScanIcon size={14} weight="bold" aria-hidden="true" />
+          <span>{dock.uv}</span>
+        </button>
+        <button type="button" className="tc-dock-btn" onClick={feedMomo}>
+          <span aria-hidden="true">🥟</span>
+          <span>
+            {dock.momo}
+            {momoCount > 0 ? ` (${localDigits(momoCount, lang)})` : ''}
+          </span>
+        </button>
+        <button type="button" className="tc-dock-btn" onClick={sipChiya}>
+          <SparkleIcon size={14} weight="fill" aria-hidden="true" />
+          <span>
+            {dock.chiya}
+            {chiyaCount > 0 ? ` (${localDigits(chiyaCount, lang)})` : ''}
+          </span>
+        </button>
+      </div>
+
       <div className="tc-caption">
         <p className="tc-hint">
           <span className="tc-hint-pointer">{coarse ? t('hintTouch') : t('hintDrag')}</span>

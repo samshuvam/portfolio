@@ -1,7 +1,9 @@
 .window-flight {
-  height: 295svh;
+  height: 335svh;
   position: relative;
-  background: radial-gradient(ellipse at 50% 15%, #8cacae, var(--bg) 70%);
+  background:
+    linear-gradient(180deg, var(--bg) 0%, transparent 14%, transparent 86%, var(--bg) 100%),
+    radial-gradient(ellipse at 50% 25%, #88abaf, var(--bg) 74%);
   --seat-progress: 0;
 }
 
@@ -12,7 +14,7 @@
   min-height: 0;
   overflow: hidden;
   --window-opacity: 0;
-  --aircraft-opacity: 1;
+  --aircraft-opacity: 0;
   --window-scale: 0.65;
   --window-zoom: 1;
 }

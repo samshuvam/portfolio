@@ -28,7 +28,7 @@ const once = (load) => {
 };
 
 export function defer(key, load) {
-  const entry = { key, wanted: false, present: false, mounted: false };
+  const entry = { key, wanted: false, present: false, mounted: false, prefetched: false };
   entry.load = once(load);
   entry.Component = lazy(entry.load);
   entries.push(entry);
@@ -45,7 +45,10 @@ const fetchThenMount = (entry) =>
   entry
     .load()
     .catch(() => null)
-    .then(() => want(entry));
+    .then(() => {
+      entry.prefetched = true;
+      want(entry);
+    });
 
 // ---- refresh scroll-driven layout after a section mounts -----------------
 
@@ -96,19 +99,31 @@ export function mountAllDeferred() {
 setScrollPrep(mountAllDeferred);
 
 // ---- idle preloader --------------------------------------------------------
+// Prefetch section code chunks in idle slices without mounting all 19 DOM +
+// WebGL trees at once; sections mount smoothly via IntersectionObserver as
+// they come within 1.5 viewports of the reader (or immediately on anchor jump).
 
 let preloading = false;
 export function preloadDeferred() {
   if (preloading || typeof window === 'undefined') return;
   preloading = true;
-  const idle = window.requestIdleCallback || ((fn) => window.setTimeout(fn, 200));
+  const idle = window.requestIdleCallback || ((fn) => window.setTimeout(fn, 240));
   const step = () => {
-    const next = entries.find((e) => e.present && !e.wanted);
+    const next = entries.find((e) => e.present && !e.prefetched && !e.wanted);
     if (!next) {
       preloading = false;
       return;
     }
-    idle(() => fetchThenMount(next).then(() => window.setTimeout(step, 60)), { timeout: 800 });
+    idle(
+      () => {
+        next.prefetched = true;
+        next
+          .load()
+          .catch(() => null)
+          .then(() => window.setTimeout(step, 140));
+      },
+      { timeout: 1500 },
+    );
   };
   step();
 }

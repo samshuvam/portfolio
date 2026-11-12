@@ -18,17 +18,26 @@
    ========================================================================== */
 
 :root {
-  --frost-surface: rgb(251 250 246 / 0.86);
+  --frost-surface: rgb(251 250 246 / 0.9);
   --frost-edge: rgb(31 52 42 / 0.16);
-  --frost-light: rgb(255 255 255 / 0.5);
+  --frost-light: rgb(255 255 255 / 0.55);
   --frost-shadow: 0 1px 0 rgb(255 255 255 / 0.75) inset, 0 18px 40px -26px rgb(38 46 30 / 0.35), 0 2px 6px -3px rgb(38 46 30 / 0.12);
-  --frost-blur: blur(18px) saturate(115%);
+  --frost-blur: blur(8px);
 }
 :root[data-theme='night'] {
-  --frost-surface: rgb(19 27 44 / 0.88);
+  --frost-surface: rgb(19 27 44 / 0.91);
   --frost-edge: rgb(183 202 228 / 0.18);
-  --frost-light: rgb(209 230 255 / 0.05);
+  --frost-light: rgb(209 230 255 / 0.06);
   --frost-shadow: 0 1px 0 rgb(230 240 255 / 0.07) inset, 0 22px 48px -26px rgb(0 0 0 / 0.75);
+}
+@media (pointer: coarse), (max-width: 900px) {
+  :root {
+    --frost-surface: rgb(251 250 246 / 0.95);
+    --frost-blur: none;
+  }
+  :root[data-theme='night'] {
+    --frost-surface: rgb(19 27 44 / 0.95);
+  }
 }
 :root[data-theme='day'][data-contrast='high'] {
   --frost-surface: rgb(253 252 249 / 0.97);
@@ -170,12 +179,11 @@
   padding: 1.25rem;
 }
 
-/* Ghost buttons and chips are glass too, so they read over photos and sky. */
+/* Ghost buttons and chips keep crisp translucent tint without spawning dozens
+   of per-button compositor blur passes over the live WebGL plane canvas. */
 :where(.btn-ghost, .chip) {
   background: var(--frost-surface);
   border-color: var(--frost-edge);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
 }
 :where(.chip)[aria-pressed='true'] {
   background: var(--accent);

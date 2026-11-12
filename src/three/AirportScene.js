@@ -17,6 +17,7 @@ import { sampleAirportFlight, TAXI_ROUTES, AIRPORT_METRES_PER_UNIT } from './air
 import { skyColors, mix } from '../components/hero/sky';
 import { getWorld } from '../lib/world';
 import { getState } from '../lib/store';
+import { createAdaptiveDpr, optimalDpr } from '../lib/perf';
 
 const TAU = Math.PI * 2;
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -196,7 +197,9 @@ export function createAirportScene(
   { onTraffic, onSelect, onHover, onSuvUpdate, onZoomChange, reducedMotion = false } = {},
 ) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.85));
+  const adaptiveDpr = createAdaptiveDpr(renderer, { min: 0.85, max: optimalDpr(1.65, 1.35, 1.05) });
+  let canvasW = 0;
+  let canvasH = 0;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
@@ -2093,6 +2096,7 @@ export function createAirportScene(
       }
     }
     render(dt);
+    adaptiveDpr.sample(dt, canvasW, canvasH);
     if (active) raf = requestAnimationFrame(frame);
     else last = 0;
   }
@@ -2107,6 +2111,19 @@ export function createAirportScene(
     }
   }
 
+  let lastReportedZoom = -1;
+  let lastZoomAt = 0;
+  const emitZoom = (force = false) => {
+    const now = performance.now();
+    if (!force && now - lastZoomAt < 120) return;
+    const dist = Math.round(camera.position.distanceTo(controls.target));
+    if (dist !== lastReportedZoom) {
+      lastReportedZoom = dist;
+      lastZoomAt = now;
+      onZoomChange?.(dist);
+    }
+  };
+
   const onControlStart = () => {
     transition = null;
     if (camMode === 'suv' || camMode === 'cockpit' || camMode === 'wing') {
@@ -2114,17 +2131,19 @@ export function createAirportScene(
     }
   };
   const onControlChange = () => {
-    onZoomChange?.(camera.position.distanceTo(controls.target));
+    emitZoom(false);
     if (!active) render(0);
   };
   controls.addEventListener('start', onControlStart);
   controls.addEventListener('change', onControlChange);
 
-  // Raycast Picking & Hover Highlighting (ALWAYS active on all 12+ aircraft!)
+  // Fast Bounding-Sphere Picking & Hover Highlighting (zero GLB triangle lag!)
   const raycaster = new THREE.Raycaster();
   const mouse = new THREE.Vector2();
+  const sphereCenter = new THREE.Vector3();
+  let lastHoverAt = 0;
 
-  function pickAircraft(clientX, clientY) {
+  function pickAircraft(clientX, clientY, exact = false) {
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
     mouse.set(
@@ -2132,12 +2151,31 @@ export function createAirportScene(
       -((clientY - rect.top) / rect.height) * 2 + 1,
     );
     raycaster.setFromCamera(mouse, camera);
-    const visibleGroups = allInteractiveGroups.filter((g) => g.visible);
-    const hit = raycaster.intersectObjects(visibleGroups, true)[0];
-    if (!hit) return null;
+    let bestCall = null;
+    let bestCamDist = Infinity;
+    const candidates = [];
+
+    for (const g of allInteractiveGroups) {
+      if (!g.visible) continue;
+      g.getWorldPosition(sphereCenter);
+      sphereCenter.y += 0.6;
+      const call = g.userData.call;
+      const r = call === '9N-CARGO' ? 5.6 : call === 'EV-4D01' || call === '9N-RESQ' ? 2.4 : 4.2;
+      if (raycaster.ray.distanceSqToPoint(sphereCenter) <= r * r) {
+        candidates.push(g);
+        const d = camera.position.distanceToSquared(sphereCenter);
+        if (d < bestCamDist) {
+          bestCamDist = d;
+          bestCall = call;
+        }
+      }
+    }
+    if (!exact || candidates.length <= 1) return bestCall;
+    const hit = raycaster.intersectObjects(candidates, true)[0];
+    if (!hit) return bestCall;
     let grp = hit.object;
     while (grp && !grp.userData.call) grp = grp.parent;
-    return grp?.userData?.call || null;
+    return grp?.userData?.call || bestCall;
   }
 
   const down = (e) => {
@@ -2145,10 +2183,13 @@ export function createAirportScene(
   };
   const move = (e) => {
     if (e.pointerType === 'touch' || pointerDown) return;
-    const call = pickAircraft(e.clientX, e.clientY);
+    const now = performance.now();
+    if (now - lastHoverAt < 65) return;
+    lastHoverAt = now;
+    const call = pickAircraft(e.clientX, e.clientY, false);
     if (call !== hoveredCall) {
       hoveredCall = call;
-      canvas.style.cursor = call ? 'pointer' : wheelZoomEnabled ? 'grab' : 'grab';
+      canvas.style.cursor = call ? 'pointer' : 'grab';
       onHover?.(call);
     }
   };
@@ -2157,14 +2198,14 @@ export function createAirportScene(
     const origin = pointerDown;
     pointerDown = null;
     if (Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > 7) return;
-    const call = pickAircraft(e.clientX, e.clientY);
+    const call = pickAircraft(e.clientX, e.clientY, true);
     if (call) {
       focusOnAircraft(call, call === '9N-CARGO' ? 14 : call === 'EV-4D01' || call === '9N-RESQ' ? 8.5 : 11.5);
       onSelect?.(call);
     }
   };
   const dblClick = (e) => {
-    const call = pickAircraft(e.clientX, e.clientY);
+    const call = pickAircraft(e.clientX, e.clientY, true);
     if (call) {
       focusOnAircraft(call, 6.2); // Extra close-up inspection on double-click!
       onSelect?.(call);
@@ -2204,6 +2245,9 @@ export function createAirportScene(
     ready,
     resize(w, h) {
       if (w <= 0 || h <= 0) return;
+      canvasW = w;
+      canvasH = h;
+      adaptiveDpr.refreshMax(optimalDpr(1.65, 1.35, 1.05));
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.fov = w / h < 0.8 ? 58 : 43;

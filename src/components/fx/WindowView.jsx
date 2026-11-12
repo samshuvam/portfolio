@@ -6,7 +6,7 @@ import { noteJoke } from '../../lib/eggs';
 import { useLang, useLocalize } from '../../i18n';
 import { reducedMotion } from '../../lib/motion';
 import { sound } from '../../lib/sound';
-import { hidePlane, showPlane } from '../../three/planeBus';
+import { hidePlane, planeBus, showPlane } from '../../three/planeBus';
 import overlay from '../../i18n/content/jokes';
 import { WINDOW_VIEWS } from '../../data/windowViews';
 import './nepal.css';
@@ -107,31 +107,88 @@ export default function WindowView() {
     if (fallback) return undefined;
     let alive = true;
     let scene;
-    let io;
+    let bootIo;
+    let activeIo;
     let ro;
-    let layoutObserver;
     let raf = 0;
+    let booted = false;
 
-    const apply = (progress) => {
+    const apply = (r) => {
       if (!root.current || !stage.current) return;
-      const q = Math.min(1, Math.max(0, progress));
+      const vh = window.innerHeight || 1;
+      const rawProgress = -r.top / Math.max(1, r.height - vh);
+      const q = Math.min(1, Math.max(0, rawProgress));
+
+      // Approach phase before sticky lock (r.top: 0.95*vh -> 0):
+      // Guide the global 3D scrolling plane (SUV-1478) right into this section's sky!
+      const approaching = r.top > 0 && r.top < vh * 0.95;
+      const exiting = r.bottom < vh * 0.88 && r.bottom > 0;
+
+      if (approaching) {
+        const b = Math.min(1, Math.max(0, 1 - r.top / (vh * 0.92)));
+        const mobile = window.innerWidth < 768;
+        planeBus.windowPose = {
+          blend: b * b * (3 - 2 * b),
+          x: -0.06 * (1 - b),
+          y: 0.04,
+          z: 2.8,
+          povRx: 0.14,
+          povRy: -0.05,
+          s: mobile ? 0.66 : 0.46,
+          yaw: -32,
+          pitch: 0.03,
+          above: b > 0.25,
+        };
+      } else if (exiting) {
+        const b = Math.min(1, Math.max(0, (r.bottom - vh * 0.2) / (vh * 0.68)));
+        const mobile = window.innerWidth < 768;
+        planeBus.windowPose = {
+          blend: b,
+          x: 0.25 * (1 - b),
+          y: 0.18,
+          z: 2.2,
+          povRx: 0.22,
+          povRy: -0.08,
+          s: mobile ? 0.48 : 0.3,
+          yaw: -22,
+          pitch: 0.06,
+          above: false,
+        };
+      } else if (r.top >= vh * 0.95 || r.bottom <= 0) {
+        planeBus.windowPose = null;
+      }
+
+      // Seamless baton handoff: WindowFlightScene's aircraft is hidden until
+      // SUV-1478 arrives at sticky lock (q > 0.005) and hands back on exit!
+      const localTakesOver = r.top <= vh * 0.04 && r.bottom >= vh * 0.84;
+      const aircraftOpacity = localTakesOver ? Math.min(1, Math.max(0, (vh * 0.04 - r.top) / (vh * 0.09))) : 0;
+
+      if (localTakesOver && aircraftOpacity > 0.55) {
+        hidePlane('window-seat');
+        planeBus.windowPose = null;
+      } else {
+        showPlane('window-seat');
+      }
+
       root.current.style.setProperty('--seat-progress', q);
       stage.current.style.setProperty('--window-opacity', 1);
-      stage.current.style.setProperty('--aircraft-opacity', 1);
-      stage.current.dataset.cabin = q > 0.36 ? 'inside' : 'outside';
+      stage.current.style.setProperty('--aircraft-opacity', aircraftOpacity.toFixed(3));
+      stage.current.dataset.cabin = q > 0.46 ? 'inside' : 'outside';
       stage.current.dataset.seated = q > 0.86 ? 'true' : 'false';
-      stage.current.style.setProperty('--shell-flash', Math.max(0, 1 - Math.abs(q - 0.36) / 0.06));
-      basePanoramaRef.current = Math.min(1, Math.max(0, (q - 0.78) / 0.12));
+      stage.current.style.setProperty('--shell-flash', Math.max(0, 1 - Math.abs(q - 0.46) / 0.055));
+      basePanoramaRef.current = Math.min(1, Math.max(0, (q - 0.8) / 0.11));
       syncPanoramaOpacity();
-      setSeated(q > 0.86);
+      setSeated((prev) => {
+        const next = q > 0.86;
+        return prev === next ? prev : next;
+      });
       scene?.setProgress(q);
     };
 
     const update = () => {
       raf = 0;
       if (!alive || !root.current) return;
-      const r = root.current.getBoundingClientRect();
-      apply(-r.top / Math.max(1, r.height - innerHeight));
+      apply(root.current.getBoundingClientRect());
     };
     const schedule = () => {
       if (!raf) raf = requestAnimationFrame(update);
@@ -140,58 +197,76 @@ export default function WindowView() {
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule);
 
-    import('../../three/WindowFlightScene')
-      .then(({ createWindowFlightScene }) => {
-        if (!alive) return;
-        try {
-          scene = createWindowFlightScene(canvas.current, {
-            onViewChange: (i, busy) => {
-              if (!alive) return;
-              setView(i);
-              if (!busy) setShownView(i);
-              setChanging(busy);
-            },
-            onTravelFrame: (withdraw, activeIdx) => {
-              if (!alive) return;
-              withdrawRef.current = withdraw;
-              syncPanoramaOpacity();
-              setShownView((prev) => (prev === activeIdx ? prev : activeIdx));
-            },
-          });
-          sceneHandle.current = scene;
-          ro = new ResizeObserver(() => {
-            const r = canvas.current.getBoundingClientRect();
-            scene.resize(r.width, r.height);
-            schedule();
-          });
-          ro.observe(canvas.current);
-          layoutObserver = new ResizeObserver(schedule);
-          layoutObserver.observe(document.getElementById('main'));
-          update();
-          scene.ready
-            .then(() => {
-              if (!alive) return;
-              io = new IntersectionObserver(
-                ([e]) => {
-                  setInViewport(e.isIntersecting);
-                  scene.setActive(e.isIntersecting);
-                  if (e.isIntersecting) hidePlane('window-seat');
-                  else showPlane('window-seat');
-                },
-                { threshold: 0 },
-              );
-              io.observe(stage.current);
-            })
-            .catch(() => {
-              if (alive) setFallback(true);
+    const bootScene = () => {
+      if (booted || !alive) return;
+      booted = true;
+      import('../../three/WindowFlightScene')
+        .then(({ createWindowFlightScene }) => {
+          if (!alive || !canvas.current) return;
+          try {
+            scene = createWindowFlightScene(canvas.current, {
+              onViewChange: (i, busy) => {
+                if (!alive) return;
+                setView(i);
+                if (!busy) setShownView(i);
+                setChanging(busy);
+              },
+              onTravelFrame: (withdraw, activeIdx) => {
+                if (!alive) return;
+                withdrawRef.current = withdraw;
+                syncPanoramaOpacity();
+                setShownView((prev) => (prev === activeIdx ? prev : activeIdx));
+              },
             });
-        } catch {
-          setFallback(true);
+            sceneHandle.current = scene;
+            ro = new ResizeObserver(() => {
+              if (!canvas.current) return;
+              const r = canvas.current.getBoundingClientRect();
+              scene.resize(r.width, r.height);
+              schedule();
+            });
+            ro.observe(canvas.current);
+            update();
+            scene.ready
+              .then(() => {
+                if (!alive || !stage.current) return;
+                activeIo = new IntersectionObserver(
+                  ([e]) => {
+                    setInViewport(e.isIntersecting);
+                    scene.setActive(e.isIntersecting);
+                    if (!e.isIntersecting) {
+                      showPlane('window-seat');
+                      planeBus.windowPose = null;
+                    }
+                    schedule();
+                  },
+                  { threshold: 0 },
+                );
+                activeIo.observe(stage.current);
+              })
+              .catch(() => {
+                if (alive) setFallback(true);
+              });
+          } catch {
+            setFallback(true);
+          }
+        })
+        .catch(() => {
+          if (alive) setFallback(true);
+        });
+    };
+
+    bootIo = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          bootIo.disconnect();
+          bootScene();
         }
-      })
-      .catch(() => {
-        if (alive) setFallback(true);
-      });
+      },
+      { rootMargin: '110% 0px 110% 0px' },
+    );
+    if (root.current) bootIo.observe(root.current);
+    update();
 
     return () => {
       alive = false;
@@ -199,10 +274,11 @@ export default function WindowView() {
       window.removeEventListener('scroll', schedule);
       window.removeEventListener('resize', schedule);
       ro?.disconnect();
-      layoutObserver?.disconnect();
-      io?.disconnect();
+      bootIo?.disconnect();
+      activeIo?.disconnect();
       scene?.dispose();
       sceneHandle.current = null;
+      planeBus.windowPose = null;
       showPlane('window-seat');
     };
   }, [fallback, syncPanoramaOpacity]);

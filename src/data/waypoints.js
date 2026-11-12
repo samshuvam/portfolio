@@ -12,7 +12,7 @@ export const waypoints = [
   { id: 'hangar', code: 'HANGR', label: 'Hangar', nav: true },
   { id: 'journey', code: 'BOUGH', label: 'Journey', nav: true },
   { id: 'home', code: 'JANAK', label: 'Janakpur', nav: true },
-  { id: 'kanya', code: 'KANYA', label: 'Kanya' },
+  { id: 'kanya', code: 'KANYA', label: 'Kanya (Virgo)' },
   { id: 'life', code: 'MOMOS', label: 'Life', nav: true },
   { id: 'frames', code: 'FRAME', label: 'Frames' },
   { id: 'wow', code: 'MAGIC', label: 'Magic' },

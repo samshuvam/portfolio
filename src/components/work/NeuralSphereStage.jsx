@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRightIcon, PauseIcon, PlayIcon, SparkleIcon } from '@phosphor-icons/react';
 import { onScrollVelocity, reducedMotion } from '../../lib/motion';
+import { detectPerfTier, optimalDpr } from '../../lib/perf';
 import { sound } from '../../lib/sound';
 import { localDigits, useLang } from '../../i18n';
 import { MdxArrow, MdxCharText } from '../ui/MdxButton';
@@ -120,8 +121,19 @@ const MODES = [
   },
 ];
 
-const PARTICLE_COUNT = 1400;
+const PARTICLE_COUNT = detectPerfTier() === 'lite' ? 920 : 1400;
 const GLYPHS = ['0', '1', 'क', 'ख', 'ग', 'अ', 'आ', 'SUV', '4D', 'RAG', 'Ψ', 'Φ', 'Δ'];
+
+// Precomputed 8x8 color-alpha palette per mode: zero per-particle string allocations in the 60fps loop!
+const MODE_PALETTES = MODES.map(({ colorA: [rA, gA, bA], colorB: [rB, gB, bB] }) =>
+  Array.from({ length: 8 }, (_, mIdx) => {
+    const m = mIdx / 7;
+    const r = Math.round(rA * (1 - m) + rB * m);
+    const g = Math.round(gA * (1 - m) + gB * m);
+    const b = Math.round(bA * (1 - m) + bB * m);
+    return Array.from({ length: 8 }, (__, aIdx) => `rgba(${r},${g},${b},${(0.18 + (aIdx / 7) * 0.78).toFixed(2)})`);
+  }),
+);
 
 function buildTargets(count) {
   const cortex = new Float32Array(count * 3);
@@ -325,7 +337,7 @@ export default function NeuralSphereStage({ onSelectProject }) {
       const rect = canvas.getBoundingClientRect();
       width = Math.max(1, rect.width);
       height = Math.max(1, rect.height);
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = optimalDpr(1.65, 1.35, 1.05);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -336,13 +348,32 @@ export default function NeuralSphereStage({ onSelectProject }) {
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
 
+    let time = 0;
+    const startLoop = () => {
+      if (!raf && visible && !document.hidden) raf = requestAnimationFrame(render);
+    };
+    const stopLoop = () => {
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
+
     const io = new IntersectionObserver(
       ([entry]) => {
         visible = entry.isIntersecting;
+        if (visible) startLoop();
+        else stopLoop();
       },
-      { threshold: 0.02 },
+      { threshold: 0.01 },
     );
     io.observe(stage);
+
+    const onVis = () => {
+      if (document.hidden) stopLoop();
+      else startLoop();
+    };
+    document.addEventListener('visibilitychange', onVis);
 
     const project3D = (x, y, z, cosY, sinY, cosX, sinX, scale, cx, cy) => {
       const x1 = x * cosY - z * sinY;
@@ -358,10 +389,10 @@ export default function NeuralSphereStage({ onSelectProject }) {
       };
     };
 
-    let time = 0;
-    const render = () => {
+    function render() {
+      raf = 0;
+      if (!visible || document.hidden) return;
       raf = requestAnimationFrame(render);
-      if (!visible) return;
 
       const st = stateRef.current;
       const reduce = reducedMotion();
@@ -475,20 +506,18 @@ export default function NeuralSphereStage({ onSelectProject }) {
         }
 
         const depthNorm = Math.max(0, Math.min(1, (1.15 - p.z) / 2.3));
-        const alpha = (0.18 + depthNorm * 0.78) * (i % 9 === 0 ? 1 : 0.78);
-        const mix = seeds[i];
-        const r = Math.round(rA * (1 - mix) + rB * mix);
-        const g = Math.round(gA * (1 - mix) + gB * mix);
-        const b = Math.round(bA * (1 - mix) + bB * mix);
+        const alphaNorm = depthNorm * (i % 9 === 0 ? 1 : 0.76);
+        const palette = MODE_PALETTES[st.mode] || MODE_PALETTES[0];
+        const colorStr = palette[Math.min(7, (seeds[i] * 7.99) | 0)][Math.min(7, (alphaNorm * 7.99) | 0)];
 
         // Render falling telemetry glyphs on sparse rain particles in mode 3
         if (isTelemetry && i >= PARTICLE_COUNT * 0.72 && i % 16 === 0) {
-          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${(alpha * 0.92).toFixed(2)})`;
+          ctx.fillStyle = colorStr;
           ctx.font = '600 10px var(--font-mono)';
           ctx.fillText(GLYPHS[i % GLYPHS.length], sx, sy);
         } else {
           const size = (0.9 + depthNorm * 1.9) * (i % 19 === 0 ? 1.55 : 1);
-          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(2)})`;
+          ctx.fillStyle = colorStr;
           ctx.fillRect(sx - size * 0.5, sy - size * 0.5, size, size);
         }
       }
@@ -511,11 +540,12 @@ export default function NeuralSphereStage({ onSelectProject }) {
           lineEl.setAttribute('y2', pt.y.toFixed(1));
         }
       });
-    };
+      };
 
-    raf = requestAnimationFrame(render);
+    startLoop();
     return () => {
-      cancelAnimationFrame(raf);
+      stopLoop();
+      document.removeEventListener('visibilitychange', onVis);
       ro.disconnect();
       io.disconnect();
     };

@@ -4,17 +4,21 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createAirliner } from './airliner';
+import { createAdaptiveDpr, optimalDpr } from '../lib/perf';
 import { WINDOW_VIEWS } from '../data/windowViews';
 
 export function createWindowFlightScene(canvas, { onViewChange, onTravelFrame } = {}) {
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+  const adaptiveDpr = createAdaptiveDpr(renderer, { min: 0.85, max: optimalDpr(1.65, 1.35, 1.05) });
+  let canvasW = 0;
+  let canvasH = 0;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.98;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(44, 1, 0.015, 250);
-  const plane = createAirliner();
+  // Same SUV-1478 ('shuvam') aircraft that flies across the page!
+  const plane = createAirliner({ variant: 'shuvam' });
   plane.group.scale.setScalar(18);
   scene.add(plane.group);
 
@@ -331,9 +335,9 @@ export function createWindowFlightScene(canvas, { onViewChange, onTravelFrame } 
 
   function interiorPose(q, x) {
     const stages = [
-      { at: 0.36, p: [x + 2.4, 1.55, 0.0], look: [x - 1.8, 1.1, 1.7] },
-      { at: 0.57, p: [x + 1.3, 1.45, 0.45], look: [x, 1.35, 2.87] },
-      { at: 0.81, p: [x, 1.35, 2.08], look: [x, 1.35, 3.0] },
+      { at: 0.46, p: [x + 2.4, 1.55, 0.0], look: [x - 1.8, 1.1, 1.7] },
+      { at: 0.64, p: [x + 1.3, 1.45, 0.45], look: [x, 1.35, 2.87] },
+      { at: 0.83, p: [x, 1.35, 2.08], look: [x, 1.35, 3.0] },
       { at: 1.0, p: [x, 1.35, 2.54], look: [x, 1.35, 3.1] },
     ];
     let i = 0;
@@ -346,7 +350,7 @@ export function createWindowFlightScene(canvas, { onViewChange, onTravelFrame } 
 
   function render() {
     if (disposed) return;
-    const inside = progress >= 0.36;
+    const inside = progress >= 0.46;
     plane.group.visible = !inside;
     cabin.visible = inside;
     placardGroup.visible = inside;
@@ -358,10 +362,27 @@ export function createWindowFlightScene(canvas, { onViewChange, onTravelFrame } 
     let withdrawAmount = 0;
 
     if (!inside) {
-      const t = clamp(progress / 0.36, 0, 1);
-      pos = mix([33, 10, 27], [targetXs[selected], 1.35, 3.18], t);
-      look = mix([0, 0, 0], [targetXs[selected], 1.35, 2.7], t);
+      // Phase A (progress 0.00 -> 0.22): The scrolling SUV-1478 plane flies in,
+      // banks gracefully out of its dive, decelerates, and holds steady cruise!
+      const arrive = quintic(progress / 0.22);
+      const glideLeft = 1 - arrive;
+      const idleBob = arrive * Math.sin(time * 0.9) * 0.12;
+      plane.group.position.set(-15.5 * glideLeft, 3.4 * glideLeft + idleBob, -8.5 * glideLeft);
+      plane.group.rotation.set(
+        -0.28 * glideLeft + arrive * Math.sin(time * 0.7) * 0.015,
+        0.22 * glideLeft,
+        0.06 * glideLeft,
+      );
+
+      // Phase B (progress 0.20 -> 0.46): Once SUV-1478 has stopped steady in
+      // formation, our 3D camera zooms right into Seat 25A's oval cabin window!
+      const zoomT = clamp((progress - 0.2) / 0.26, 0, 1);
+      pos = mix([32, 9.2, 26], [targetXs[selected], 1.35, 3.18], zoomT);
+      look = mix([-2.5 * glideLeft, 0.8 * glideLeft, 0], [targetXs[selected], 1.35, 2.7], zoomT);
+      roll = -0.04 * glideLeft;
     } else {
+      plane.group.position.set(0, 0, 0);
+      plane.group.rotation.set(0, 0, 0);
       const pose = interiorPose(progress, targetXs[selected]);
       pos = pose.p;
       look = pose.look;
@@ -430,6 +451,7 @@ export function createWindowFlightScene(canvas, { onViewChange, onTravelFrame } 
     last = now;
     time += dt;
     render();
+    adaptiveDpr.sample(dt, canvasW, canvasH);
   }
 
   return {
@@ -489,6 +511,9 @@ export function createWindowFlightScene(canvas, { onViewChange, onTravelFrame } 
     },
     resize(w, h) {
       if (w <= 0 || h <= 0) return;
+      canvasW = w;
+      canvasH = h;
+      adaptiveDpr.refreshMax(optimalDpr(1.65, 1.35, 1.05));
       camera.aspect = w / h;
       renderer.setSize(w, h, false);
       render();

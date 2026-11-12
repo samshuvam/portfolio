@@ -40,7 +40,7 @@ const FACTS = [
   { k: ['born', 'birthday', 'birth', 'age', 'old'], a: () => `Born 25 April 2003 (12 Baisakh 2060 BS) in Janakpur, Nepal. That makes him ${age()}.` },
   { k: ['where', 'live', 'location', 'based', 'home', 'from'], a: () => 'Born in Janakpur, the city of Sita in Mithila. Lives and works in Lalitpur, Nepal. Studied at SRM University in India.' },
   { k: ['language', 'speak', 'maithili', 'nepali'], a: () => 'Maithili (mother tongue), Nepali and English.' },
-  { k: ['zodiac', 'rashi', 'virgo', 'kanya', 'sign', 'astrology'], a: () => 'Kanya rashi, Virgo. In Hindu jyotish the rashi comes from the kundali, not just the birth date. Ruled by Budh (Mercury): intellect and speech.' },
+  { k: ['zodiac', 'rashi', 'virgo', 'kanya', 'sign', 'earth sign', 'astrology'], a: () => 'Earth Sign: Kanya (Virgo). In Hindu jyotish it comes from the kundali rather than just the birth date, and is ruled by Budh (Mercury): intellect, grounded routines, and speech.' },
   { k: ['hobby', 'hobbies', 'free time', 'food', 'cook', 'eat', 'foodie', 'momo'], a: () => 'Big-time foodie and a happy cook, a professional yapper, a hardware and smartphone nerd, a plane spotter, always active, and a photographer (36 frames on this site).' },
   { k: ['skill', 'stack', 'tech', 'tools', 'know'], a: () => typeRatings.map((g) => `${g.group}: ${g.items.map((i) => i.name).join(', ')}`).join('. ') + '.' },
   { k: ['now', 'currently', 'working on', 'doing'], a: () => `${nowLog[0].text} Right now in Nepal, his best guess is: ${getWorld().doing.toLowerCase()}.` },

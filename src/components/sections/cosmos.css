@@ -1,3 +1,298 @@
-.cosmos{--accent:#8fc9a5;--accent-fg:#a3d9b7;--accent-ink:#10241b;--bg:#091814;--surface:#12261e}.cosmos .kanya-sky{background:radial-gradient(ellipse at 20% 40%,#173d3233,transparent 60%),linear-gradient(#07130f,#101e1c)}.cosmos-head{max-width:55rem;margin-bottom:2rem}.cosmos-head .t-display{font-size:clamp(2.5rem,6vw,5.5rem)}.cosmos-tabs{display:flex;flex-wrap:wrap;gap:.6rem;margin:2rem 0 1rem}.cosmos-tabs .chip[aria-pressed=true],.star-choices .chip[aria-pressed=true]{background:#a3d9b7;color:#10241b}.observatory{display:grid;grid-template-columns:1.4fr 1fr;border:1px solid #c5dec926;border-radius:1.5rem;overflow:hidden;background:#091914b3}.cosmos-window{min-width:0;align-self:center;overflow:hidden}.cosmos-space{display:block;width:100%;height:auto;min-height:330px}.cosmos-panel{padding:clamp(1.3rem,3vw,2.5rem);display:flex;flex-direction:column;align-items:start;gap:1rem;border-left:1px solid #c5dec918}.cosmos-panel h3{font:600 clamp(1.8rem,3vw,2.7rem)/1.1 var(--font-display)}.cosmos-panel p{color:#b9ccc3;line-height:1.6}.cosmos-panel a{color:#a3d9b7;text-underline-offset:.25em}.cosmos-coordinate{font:small var(--font-mono)}.star-choices{display:flex;flex-wrap:wrap;gap:.5rem}.cosmos-panel label{display:grid;gap:.5rem;width:100%;font-size:.8rem;color:#b9ccc3}.cosmos-panel input{width:100%;accent-color:#8fc9a5}.cosmos .trait-inner{transition:transform .5s}.cosmos .trait:hover .trait-inner{transform:none}.cosmos .trait:hover .is-flipped{transform:rotateY(180deg)}.cosmos .trait-back{background:#a3d9b7;color:#10241b}.cosmos .trait,.cosmos .trait-inner{min-height:230px}
-@media(max-width:800px){.observatory{grid-template-columns:1fr}.cosmos-panel{border-left:0;border-top:1px solid #c5dec918}.cosmos-space{min-height:250px}.cosmos .trait-name{font-size:1.2rem}.cosmos .trait-ev{font-size:.95rem}}
-@media(prefers-reduced-motion:reduce){.cosmos .trait-inner{transition:none}}
+.cosmos {
+  --accent: #8fc9a5;
+  --accent-fg: #a3d9b7;
+  --accent-ink: #10241b;
+  --bg: #081512;
+  --surface: #11241d;
+}
+.cosmos .kanya-sky {
+  background:
+    radial-gradient(ellipse 72% 48% at 24% 38%, rgb(38 102 82 / 0.28), transparent 65%),
+    radial-gradient(ellipse 64% 46% at 78% 28%, rgb(58 76 142 / 0.25), transparent 68%),
+    linear-gradient(180deg, #06110e 0%, #0a1916 50%, #0d1d1c 100%);
+}
+/* Soft atmospheric horizon feathering top & bottom for seamless section blending */
+.cosmos::before,
+.cosmos::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: clamp(48px, 7vw, 108px);
+  z-index: 2;
+  pointer-events: none;
+}
+.cosmos::before {
+  top: 0;
+  background: linear-gradient(180deg, rgb(12 24 20 / 0.48), transparent);
+}
+.cosmos::after {
+  bottom: 0;
+  background: linear-gradient(0deg, rgb(12 24 20 / 0.48), transparent);
+}
+
+.cosmos-head {
+  max-width: 56rem;
+  margin-bottom: 1.8rem;
+}
+.cosmos-head .t-display {
+  font-size: clamp(2.5rem, 6vw, 5.4rem);
+}
+.cosmos-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  margin: 1.8rem 0 1.1rem;
+}
+.cosmos-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+.cosmos-tabs .chip,
+.star-choices .chip,
+.cosmos-wish-btn {
+  color: #dcebe3;
+  border-color: rgb(197 222 201 / 0.24);
+  background: rgb(18 38 30 / 0.72);
+}
+.cosmos-tabs .chip[aria-pressed='true'],
+.star-choices .chip[aria-pressed='true'] {
+  background: #a3d9b7;
+  color: #10241b;
+  border-color: #a3d9b7;
+}
+.cosmos-wish-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-color: rgb(245 215 142 / 0.42);
+  color: #f8e5b4;
+}
+.cosmos-wish-btn:hover {
+  background: rgb(245 215 142 / 0.16);
+}
+
+.observatory {
+  display: grid;
+  grid-template-columns: 1.42fr 1fr;
+  border: 1px solid rgb(197 222 201 / 0.18);
+  border-radius: 1.5rem;
+  overflow: hidden;
+  background: linear-gradient(160deg, rgb(8 22 18 / 0.92), rgb(11 28 24 / 0.88));
+  box-shadow: 0 28px 70px -30px rgb(0 0 0 / 0.65);
+}
+.cosmos-window {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 48%, #0e2421, #06100f 82%);
+  cursor: crosshair;
+}
+.cosmos-starfield-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.cosmos-space {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 360px;
+}
+.cosmos-stage-group {
+  animation: cosmos-stage-in 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes cosmos-stage-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.virgo-line-glow {
+  fill: none;
+  stroke: rgb(163 217 183 / 0.25);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.virgo-line {
+  fill: none;
+  stroke: #b5ebd0;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+  animation: virgo-draw 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes virgo-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.virgo-target-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cosmos-spin 18s linear infinite;
+}
+.voyager-disc.is-spinning {
+  animation: cosmos-spin 9s linear infinite;
+}
+.galaxy-spin-slow {
+  animation: cosmos-spin 48s linear infinite;
+}
+@keyframes cosmos-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.virgo-star-node .virgo-label {
+  font: 600 11.5px var(--font-mono);
+  fill: #bdd4ca;
+  transition: fill 0.2s ease;
+}
+.virgo-star-node.is-selected .virgo-label {
+  fill: #ffffff;
+}
+
+.cosmos-telemetry {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  padding: 0.65rem 1.1rem;
+  border-top: 1px solid rgb(197 222 201 / 0.14);
+  background: rgb(5 14 12 / 0.76);
+  font: 600 0.72rem/1.3 var(--font-mono);
+  letter-spacing: 0.04em;
+  color: #9ecbb2;
+}
+
+.cosmos-panel {
+  padding: clamp(1.3rem, 3vw, 2.3rem);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.95rem;
+  border-left: 1px solid rgb(197 222 201 / 0.14);
+}
+.cosmos-panel h3 {
+  font: 600 clamp(1.7rem, 2.8vw, 2.45rem) / 1.12 var(--font-display);
+  color: #f4f1e8;
+}
+.cosmos-star-alt {
+  font-weight: 400;
+  font-size: 0.72em;
+  color: #a3d9b7;
+}
+.cosmos-panel p {
+  color: #bfd1c8;
+  line-height: 1.62;
+}
+.cosmos-panel a {
+  color: #a3d9b7;
+  text-underline-offset: 0.25em;
+}
+.cosmos-coordinate {
+  font: 600 0.78rem/1.35 var(--font-mono);
+  color: #9ecbb2 !important;
+}
+.star-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.star-choices .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+}
+.cosmos-zoom-label {
+  display: grid;
+  gap: 0.45rem;
+  width: 100%;
+  font: 600 0.76rem/1.2 var(--font-mono);
+  color: #b9ccc3;
+}
+.cosmos-zoom-label b {
+  color: #f4f1e8;
+}
+.cosmos-panel input[type='range'] {
+  width: 100%;
+  accent-color: #8fc9a5;
+  cursor: pointer;
+}
+.cosmos-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cosmos .trait-inner {
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cosmos .trait:hover .trait-inner {
+  transform: none;
+}
+.cosmos .trait:hover .is-flipped {
+  transform: rotateY(180deg);
+}
+.cosmos .trait-back {
+  background: linear-gradient(145deg, #b3e3c5, #84bf9b);
+  color: #0e2219;
+}
+.cosmos .trait,
+.cosmos .trait-inner {
+  min-height: 224px;
+}
+
+@media (max-width: 860px) {
+  .observatory {
+    grid-template-columns: 1fr;
+  }
+  .cosmos-panel {
+    border-left: 0;
+    border-top: 1px solid rgb(197 222 201 / 0.14);
+  }
+  .cosmos-space {
+    min-height: 260px;
+  }
+  .cosmos .trait-name {
+    font-size: 1.2rem;
+  }
+  .cosmos .trait-ev {
+    font-size: 0.95rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cosmos .trait-inner,
+  .cosmos-stage-group,
+  .virgo-line,
+  .virgo-target-ring,
+  .voyager-disc.is-spinning,
+  .galaxy-spin-slow {
+    transition: none;
+    animation: none;
+  }
+}

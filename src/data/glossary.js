@@ -60,7 +60,7 @@ export const glossary = {
   namaste: { term: 'नमस्ते', full: 'Namaste', kind: 'Nepali', art: 'script', body: 'Nepali for hello, and goodbye, and thank you for coming. Literally: I bow to you.' },
 
   // ---- Sky ---------------------------------------------------------------
-  kanya: { term: 'Kanya rashi', kind: 'Jyotish', art: 'stars', body: 'Virgo in Hindu astrology. Rashi comes from the kundali, not just the birthday, which is why my Western sign is no help here.' },
+  kanya: { term: 'Kanya (Virgo)', kind: 'Earth Sign', art: 'stars', body: 'Earth sign in Hindu astrology (Kanya, corresponding to Virgo). Rashi comes from the kundali rather than just the Western birth date, and is ruled by Budh (Mercury): detail, analysis and speech.' },
   budh: { term: 'Budh', full: 'Mercury', kind: 'Jyotish', art: 'planet', body: 'The ruling planet of Kanya. In jyotish it governs intellect, speech and communication. That explains the yapping.' },
   chitra: { term: 'Chitra', full: 'Spica', kind: 'Sky', art: 'stars', body: 'The brightest star in Virgo, about 250 light-years away. In jyotish it anchors the Chitra nakshatra.' },
 };

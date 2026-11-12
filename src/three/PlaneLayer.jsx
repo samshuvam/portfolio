@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { createAirliner, createSkyEnvironment, skyColor } from './airliner';
 import { planeBus } from './planeBus';
 import { gsap, ScrollTrigger, reducedMotion, scrollState } from '../lib/motion';
+import { createAdaptiveDpr, optimalDpr } from '../lib/perf';
 import { getWorld } from '../lib/world';
 import { getWeather } from '../lib/weather';
 import { getState } from '../lib/store';
@@ -10,53 +11,78 @@ import { findEgg, toast } from '../lib/eggs';
 import { sound } from '../lib/sound';
 import { cruiseTraffic } from './trafficSchedule';
 import { getLang, translate } from '../i18n';
-import { waypoints } from '../data/waypoints';
 import { skyColors, mix } from '../components/hero/sky';
 
-// The global plane: a fixed full-screen WebGL canvas behind page content
-// (z 5). In the hero it climbs between "Shuvam" and "Singh." (measured from
-// the DOM, so it works at every size); further down it flies a choreography
-// of section poses, banking from one to the next as the reader scrolls and
-// loitering on a slow figure of eight while they read. It sweeps across fog
-// when a FogReveal asks (planeBus.sweep, raised above content), fades out
-// whenever a scene borrows it (planeBus.hidden) or a section has its own
-// aircraft (the hangar), and publishes where it is on screen
-// (planeBus.screen). Light comes from the real sun over Lalitpur.
+// All chapter IDs in page order (including non-waypoint interludes like
+// #window-seat, #himalaya, and #mandir) so the 3D scroll flight spline is
+// unbroken from takeoff to final touchdown.
+const CHAPTER_IDS = [
+  'top',
+  'about',
+  'festival',
+  'work',
+  'lab',
+  'arcade',
+  'papers',
+  'logbook',
+  'hangar',
+  'window-seat',
+  'journey',
+  'himalaya',
+  'home',
+  'mandir',
+  'kanya',
+  'life',
+  'frames',
+  'wow',
+  'now',
+  'contact',
+  'landing',
+];
 
-// Section poses: x, y in normalised screen space (-1..1, y up); s = plane
-// length as a share of the viewport width; yaw = heading in degrees (0 flies
-// right, 180 flies left; a little past 0 or 180 turns the nose towards the
-// viewer); gear 0..1; pitch = extra nose-up in radians; drift = how far the
-// pose slides while its section scrolls past; hide = fly off and fade (the
-// section shows its own aircraft).
+// True 3D spatial poses across every section:
+// - x, y: normalised frustum coordinates (-1..1, y up) at depth z
+// - z: real 3D camera-axis depth (camera sits at z=14; +5.2 is an ultra-close
+//      foreground pass, 0 is mid-plane escort, -13 is deep atmospheric distance)
+// - povRx, povRy: 3D camera POV orientation on the aircraft pivot (top-down
+//      satellite view = +0.58, belly-up ground look = -0.22, chase = +0.14)
+// - s: apparent aircraft wingspan/length share at its depth plane
+// - yaw: 3D heading in degrees (0 right, -35 nose-in right, -155 nose-away,
+//        198 nose-in left, 150 tail-away left)
+// - swoopZ: extra Z-surge at section entry/exit for dramatic 3D depth passes!
 const POSES = {
-  about: { x: 0.64, y: 0.5, s: 0.17, yaw: 196, drift: 0.14 },
-  festival: { x: -0.58, y: 0.62, s: 0.13, yaw: -14, pitch: 0.06, drift: 0.2 },
-  work: { x: 0.7, y: 0.4, s: 0.18, yaw: -18, drift: 0.1 },
-  lab: { x: -0.66, y: -0.4, s: 0.16, yaw: 195, drift: 0.12 },
-  arcade: { x: 0.68, y: 0.5, s: 0.15, yaw: -22, drift: 0.1 },
-  papers: { x: 0.74, y: 0.62, s: 0.14, yaw: -22 },
-  logbook: { x: -0.66, y: -0.26, s: 0.2, yaw: 195, drift: 0.12 },
-  hangar: { x: 1.3, y: 0.62, s: 0.12, yaw: -14, pitch: 0.08, hide: true },
-  journey: { x: 0.74, y: 0.66, s: 0.13, yaw: -22 },
-  home: { x: -0.66, y: -0.45, s: 0.17, yaw: 195, drift: 0.12 },
-  kanya: { x: 0.74, y: 0.64, s: 0.13, yaw: -22 },
-  life: { x: -0.65, y: 0.34, s: 0.18, yaw: 195, drift: 0.1 },
-  frames: { x: 0.64, y: -0.45, s: 0.17, yaw: -22, drift: 0.1 },
-  wow: { x: -0.62, y: 0.44, s: 0.2, yaw: 195, drift: 0.1 },
-  now: { x: 0.66, y: -0.4, s: 0.18, yaw: -22, drift: 0.1 },
-  // Final approach: gear down, descending towards the last runway.
-  contact: { x: -0.6, y: 0.42, s: 0.22, yaw: -16, gear: 1, pitch: 0.04, drift: 0.16 },
-  landing: { x: 0.42, y: -0.62, s: 0.3, yaw: -10, gear: 1, pitch: 0.1 },
+  about: { x: 0.62, y: 0.44, z: 2.2, povRx: 0.24, povRy: -0.08, s: 0.21, yaw: 204, pitch: 0.04, drift: 0.16, swoopZ: 2.2 },
+  festival: { x: -0.56, y: 0.64, z: -9.5, povRx: -0.18, povRy: 0.12, s: 0.12, yaw: -16, pitch: 0.11, drift: 0.22, swoopZ: 3.4 },
+  work: { x: 0.72, y: 0.36, z: -6.5, povRx: 0.46, povRy: -0.14, s: 0.15, yaw: -28, pitch: -0.05, drift: 0.14, swoopZ: 4.8, flyby: true },
+  lab: { x: -0.68, y: -0.34, z: -8.2, povRx: 0.16, povRy: 0.15, s: 0.14, yaw: 162, pitch: 0.06, drift: 0.15, swoopZ: 4.2 },
+  arcade: { x: 0.7, y: 0.52, z: -10.5, povRx: -0.14, povRy: -0.1, s: 0.12, yaw: -148, pitch: 0.09, drift: 0.14, swoopZ: 3.6 },
+  papers: { x: 0.68, y: 0.58, z: -7.5, povRx: 0.56, povRy: 0.06, s: 0.15, yaw: -24, pitch: -0.04, drift: 0.16, swoopZ: 3.8 },
+  logbook: { x: -0.6, y: -0.18, z: 3.4, povRx: 0.22, povRy: 0.18, s: 0.25, yaw: 212, pitch: 0.07, drift: 0.18, swoopZ: 2.0, flyby: true },
+  hangar: { x: 1.28, y: 0.66, z: -14.0, povRx: 0.12, povRy: 0, s: 0.1, yaw: -14, pitch: 0.18, hide: true },
+  'window-seat': { x: 0.0, y: 0.05, z: 2.6, povRx: 0.14, povRy: -0.06, s: 0.46, yaw: -32, pitch: 0.03, drift: 0.04 },
+  journey: { x: 0.68, y: 0.6, z: -8.8, povRx: 0.48, povRy: -0.1, s: 0.13, yaw: -26, pitch: -0.03, drift: 0.14, swoopZ: 3.8 },
+  himalaya: { x: -0.44, y: 0.48, z: 3.8, povRx: 0.1, povRy: 0.16, s: 0.26, yaw: -18, pitch: 0.08, drift: 0.26, swoopZ: 2.2, flyby: true },
+  home: { x: -0.66, y: -0.42, z: -7.4, povRx: 0.34, povRy: 0.12, s: 0.15, yaw: 198, pitch: 0.04, drift: 0.14, swoopZ: 3.4 },
+  mandir: { x: 0.64, y: 0.66, z: -11.5, povRx: -0.2, povRy: -0.08, s: 0.11, yaw: 168, pitch: 0.12, drift: 0.12, swoopZ: 2.5 },
+  kanya: { x: 0.66, y: 0.56, z: 2.4, povRx: 0.18, povRy: -0.14, s: 0.21, yaw: -32, pitch: 0.06, drift: 0.18, swoopZ: 2.6 },
+  life: { x: -0.64, y: 0.34, z: -6.2, povRx: 0.42, povRy: 0.1, s: 0.16, yaw: 196, pitch: -0.02, drift: 0.14, swoopZ: 3.6 },
+  frames: { x: 0.64, y: -0.42, z: -8.6, povRx: 0.26, povRy: -0.12, s: 0.14, yaw: -154, pitch: 0.05, drift: 0.12, swoopZ: 3.4 },
+  wow: { x: -0.58, y: 0.44, z: 2.8, povRx: 0.2, povRy: 0.16, s: 0.23, yaw: 206, pitch: 0.05, drift: 0.16, swoopZ: 2.4, flyby: true },
+  now: { x: 0.66, y: -0.38, z: -5.4, povRx: 0.32, povRy: -0.08, s: 0.17, yaw: -24, pitch: -0.04, drift: 0.14, swoopZ: 3.0 },
+  // Final approach: gear extending, nose pitched into descent corridor toward Runway 27L
+  contact: { x: -0.56, y: 0.4, z: 2.8, povRx: 0.18, povRy: 0.1, s: 0.24, yaw: -18, gear: 1, pitch: -0.05, drift: 0.18, swoopZ: 2.0 },
+  landing: { x: 0.42, y: -0.62, z: 4.2, povRx: 0.14, povRy: 0, s: 0.32, yaw: -10, gear: 1, pitch: 0.09 },
 };
-// Phones (portrait): small, in the top or bottom margin, never off screen.
+
 const MOBILE = {
-  festival: { x: -0.3, y: 0.74, s: 0.34 },
-  hangar: { x: 1.4, y: 0.74, s: 0.3 },
-  journey: { x: 0.42, y: 0.72, s: 0.3 },
-  kanya: { x: 0.42, y: 0.72, s: 0.3 },
-  contact: { x: -0.3, y: 0.72, s: 0.38 },
-  landing: { x: 0.18, y: -0.66, s: 0.5 },
+  festival: { x: -0.3, y: 0.74, s: 0.3, z: -8 },
+  hangar: { x: 1.4, y: 0.74, s: 0.28, z: -12 },
+  'window-seat': { x: 0.0, y: 0.06, s: 0.68, z: 2.0 },
+  journey: { x: 0.4, y: 0.72, s: 0.28, z: -7 },
+  mandir: { x: 0.4, y: 0.76, s: 0.24, z: -10 },
+  kanya: { x: 0.38, y: 0.7, s: 0.34, z: 1.8 },
+  contact: { x: -0.28, y: 0.72, s: 0.38, z: 2.2 },
+  landing: { x: 0.18, y: -0.66, s: 0.5, z: 3.6 },
 };
 
 // The turbulence toast (English, Nepali, Maithili).
@@ -67,18 +93,21 @@ const TOAST = {
 };
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const smooth = (t) => t * t * (3 - 2 * t);
+const smooth = (t) => {
+  const c = clamp(t, 0, 1);
+  return c * c * (3 - 2 * c);
+};
 const lerp = (a, b, t) => a + (b - a) * t;
 const wrapAngle = (a) => ((((a + 180) % 360) + 360) % 360) - 180;
+const lerpAngle = (a, b, t) => a + wrapAngle(b - a) * t;
 const DEG = Math.PI / 180;
+const CAM_Z = 14;
 
-// Clicks on these never reach the plane.
-const INTERACTIVE = 'a,button,input,textarea,select,label,summary,option,[role="button"],[role="link"],[role="tab"],[role="slider"],[role="switch"],[role="checkbox"],[role="menuitem"],[role="dialog"],dialog,[contenteditable=""],[contenteditable="true"],[data-no-plane]';
+const INTERACTIVE =
+  'a,button,input,textarea,select,label,summary,option,[role="button"],[role="link"],[role="tab"],[role="slider"],[role="switch"],[role="checkbox"],[role="menuitem"],[role="dialog"],dialog,[contenteditable=""],[contenteditable="true"],[data-no-plane]';
 const PLANE_Z = 5;
 const ABOVE_Z = 35;
 
-// Root-level paint order of an element: the z-index of its outermost
-// ancestor that forms a stacking context (0 when none does).
 function rootZ(el) {
   let z = 0;
   for (let n = el; n && n !== document.documentElement && n !== document.body; n = n.parentElement) {
@@ -106,12 +135,11 @@ const alphaOf = (color) => {
   const parts = m[1].split(/[\s,/]+/).filter(Boolean);
   return parts.length > 3 ? parseFloat(parts[3]) : 1;
 };
-// Is something opaque painted in front of the plane at this point?
 function occluded(x, y, planeZ) {
   const stack = document.elementsFromPoint?.(x, y) || [];
   for (const el of stack) {
     if (el === document.documentElement || el === document.body || el.classList.contains('plane-layer')) continue;
-    if (rootZ(el) < planeZ) return false; // everything from here down is behind the plane
+    if (rootZ(el) < planeZ) return false;
     if (/^(IMG|VIDEO|IFRAME|CANVAS|PICTURE)$/.test(el.tagName)) return true;
     const cs = getComputedStyle(el);
     if (alphaOf(cs.backgroundColor) > 0.55 || cs.backgroundImage !== 'none') return true;
@@ -119,7 +147,6 @@ function occluded(x, y, planeZ) {
   return false;
 }
 
-// Night factor 0..1 for the real sun, nudged by a forced theme.
 function nightFactor() {
   const elev = getWorld().sun.elevation;
   const pref = getState().themePref;
@@ -129,9 +156,6 @@ function nightFactor() {
   return night;
 }
 
-// The sun (or moon) as a direction in view space. The page looks south from
-// Lalitpur, like the hero sky: east is left, west is right. The light is kept
-// a little in front of the aircraft so its visible side is never all shadow.
 function skyDirection(body, target) {
   const az = (body.azimuth - 180) * DEG;
   const el = Math.max(body.elevation, 4) * DEG;
@@ -155,34 +179,36 @@ export default function PlaneLayer() {
     }
     planeBus.ready = true;
     const isMobile = () => window.innerWidth < 768;
-    const dpr = () => Math.min(window.devicePixelRatio || 1, isMobile() ? 1.5 : 2);
-    renderer.setPixelRatio(dpr());
+    const maxDpr = () => optimalDpr(1.75, 1.35, 1.05);
+    const adaptiveDpr = createAdaptiveDpr(renderer, { min: 0.85, max: maxDpr() });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1;
-    // Opacity is driven per frame; a CSS transition would only add lag.
     if (!reduce) canvas.style.transition = 'none';
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-    camera.position.set(0, 0, 14);
+    const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 140);
+    camera.position.set(0, 0, CAM_Z);
 
     // ---- light: real sun, sky reflections, a soft rim -----------------------
     const env = createSkyEnvironment(renderer);
     scene.environment = env.texture;
     const sun = new THREE.DirectionalLight(0xffffff, 2.4);
-    const fill = new THREE.DirectionalLight(0xdfe8ff, 0.35); // from the viewer
+    const fill = new THREE.DirectionalLight(0xdfe8ff, 0.35);
     fill.position.set(0, -0.3, 1);
-    const rim = new THREE.DirectionalLight(0xcfe0ff, 0.9); // behind and above
+    const rim = new THREE.DirectionalLight(0xcfe0ff, 0.9);
     rim.position.set(-0.4, 0.6, -1);
     const bounce = new THREE.HemisphereLight(0xffffff, 0x4a5a3a, 0.25);
     scene.add(sun, fill, rim, bounce);
     const sunDir = new THREE.Vector3();
     let envKey = '';
+    let baseSunIntensity = 2.4;
+    let baseRimIntensity = 0.9;
     const tmpTop = new THREE.Color();
     const tmpHorizon = new THREE.Color();
     const tmpGround = new THREE.Color();
     const tmpSun = new THREE.Color();
+
     const relight = (force = false) => {
       const world = getWorld();
       const weather = getWeather();
@@ -202,7 +228,6 @@ export default function PlaneLayer() {
       env.update({
         top: skyColor(col.top, tmpTop),
         horizon: skyColor(col.horizon, tmpHorizon),
-        // The Kathmandu valley glows warm under a night flight.
         ground: skyColor(groundRgb, tmpGround),
         sunDir,
         sunColor: skyColor(night > 0.6 ? [190, 205, 255] : sunRgb, tmpSun),
@@ -211,9 +236,11 @@ export default function PlaneLayer() {
       scene.environment = env.texture;
       sun.position.copy(sunDir).multiplyScalar(10);
       sun.color.copy(skyColor(night > 0.6 ? [170, 190, 255] : sunRgb, tmpSun));
-      sun.intensity = lerp(2.6, 0.45, night) * (weather?.kind === 'cloudy' || weather?.kind === 'rain' ? 0.6 : 1);
+      baseSunIntensity = lerp(2.6, 0.45, night) * (weather?.kind === 'cloudy' || weather?.kind === 'rain' ? 0.6 : 1);
+      baseRimIntensity = lerp(1.1, 0.5, night);
+      sun.intensity = baseSunIntensity;
       rim.color.copy(skyColor(mix(col.top, [255, 255, 255], 0.4), tmpTop));
-      rim.intensity = lerp(1.1, 0.5, night);
+      rim.intensity = baseRimIntensity;
       fill.intensity = lerp(0.4, 0.18, night);
       bounce.color.copy(skyColor(col.mid, tmpHorizon));
       bounce.groundColor.copy(skyColor(groundRgb, tmpGround));
@@ -223,7 +250,6 @@ export default function PlaneLayer() {
 
     const plane = createAirliner({ variant: 'shuvam' });
 
-    // Local bounding box of the aircraft, for hit-testing and planeBus.screen.
     const box = new THREE.Box3(new THREE.Vector3(-2, -0.5, -1.9), new THREE.Vector3(2, 0.75, 1.9));
     const boxCenter = box.getCenter(new THREE.Vector3());
     const corners = [];
@@ -231,11 +257,13 @@ export default function PlaneLayer() {
     const nosePt = new THREE.Vector3(box.max.x, boxCenter.y, boxCenter.z);
     const tailPt = new THREE.Vector3(box.min.x, boxCenter.y, boxCenter.z);
 
-    // View the aircraft from slightly above so the wings read clearly.
+    // 3D POV gimbal pivot: rotates smoothly between top-down AWACS POV,
+    // belly-up ground look, and banking chase-plane perspective!
     const pivot = new THREE.Group();
-    pivot.rotation.x = 0.3;
+    pivot.rotation.set(0.3, 0, 0);
     pivot.add(plane.group);
     scene.add(pivot);
+
     const passing = createAirliner({ variant: 'kalyani' });
     scene.add(passing.group);
     const trafficLabel = document.createElement('div');
@@ -244,8 +272,8 @@ export default function PlaneLayer() {
     trafficLabel.hidden = true;
     document.body.appendChild(trafficLabel);
 
-    // ---- contrails: two fading ribbons -------------------------------------
-    const TRAIL = 46;
+    // ---- 3D contrails: two fading ribbons in true 3D world space ------------
+    const TRAIL = 44;
     const trails = plane.exhausts.map(() => {
       const geo = new THREE.BufferGeometry();
       const positions = new Float32Array(TRAIL * 2 * 3);
@@ -261,6 +289,7 @@ export default function PlaneLayer() {
       const mat = new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
+        side: THREE.DoubleSide,
         uniforms: { uColor: { value: new THREE.Color(0xffffff) }, uStrength: { value: 0 } },
         vertexShader: 'attribute float alpha; varying float vA; void main(){ vA = alpha; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
         fragmentShader: 'uniform vec3 uColor; uniform float uStrength; varying float vA; void main(){ gl_FragColor = vec4(uColor, vA * uStrength); }',
@@ -278,20 +307,16 @@ export default function PlaneLayer() {
 
     const view = { w: 1, h: 1 };
 
-    // ---- the page: hero name and section offsets ---------------------------
-    // Measured on resize, on ScrollTrigger refresh and every few seconds (late
-    // sections change the page height), never per frame.
+    // ---- measure all chapters in document order -----------------------------
     const page = { sections: [], hero: null };
     const measure = () => {
       const y0 = window.scrollY;
-      page.sections = waypoints
-        .map((w) => {
-          const el = document.getElementById(w.id);
-          if (!el) return null;
-          const r = el.getBoundingClientRect();
-          return { id: w.id, top: r.top + y0, bottom: r.bottom + y0 };
-        })
-        .filter(Boolean);
+      page.sections = CHAPTER_IDS.map((id) => {
+        const el = document.getElementById(id);
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { id, top: r.top + y0, bottom: r.bottom + y0 };
+      }).filter(Boolean);
       const heroEl = document.getElementById('top');
       const a = document.querySelector('.hero-line-1 .hero-line-text');
       const b = document.querySelector('.hero-line-2 .hero-line-text');
@@ -299,7 +324,6 @@ export default function PlaneLayer() {
         const ra = a.getBoundingClientRect();
         const rb = b.getBoundingClientRect();
         const rh = heroEl.getBoundingClientRect();
-        // Between the two lines: right of "Shuvam", left of "Singh.".
         const mobile = isMobile();
         const cx = mobile ? view.w * 0.54 : clamp((ra.right + rb.left) / 2, view.w * 0.3, view.w * 0.7);
         const cy = (ra.bottom + rb.top) / 2 + (mobile ? -0.02 : 0.02) * (rb.bottom - ra.top);
@@ -315,7 +339,7 @@ export default function PlaneLayer() {
     const resize = () => {
       view.w = window.innerWidth;
       view.h = window.innerHeight;
-      renderer.setPixelRatio(dpr());
+      adaptiveDpr.refreshMax(maxDpr());
       renderer.setSize(view.w, view.h, false);
       camera.aspect = view.w / view.h;
       camera.updateProjectionMatrix();
@@ -327,8 +351,9 @@ export default function PlaneLayer() {
     const measureTimer = setInterval(measure, 2500);
     document.fonts?.ready?.then(measure).catch(() => {});
 
-    const halfH = () => camera.position.z * Math.tan((camera.fov / 2) * DEG);
-    const halfW = () => halfH() * camera.aspect;
+    // Frustum half-extents at any 3D depth z (camera is at z = CAM_Z = 14).
+    const halfHAt = (z = 0) => Math.max(2.2, CAM_Z - z) * Math.tan((camera.fov / 2) * DEG);
+    const halfWAt = (z = 0) => halfHAt(z) * camera.aspect;
 
     const poseFor = (id) => {
       const base = POSES[id] || POSES.about;
@@ -337,22 +362,49 @@ export default function PlaneLayer() {
       if (m) return { ...base, ...m };
       return {
         ...base,
-        x: Math.sign(base.x) * 0.42,
+        x: Math.sign(base.x || 1) * 0.4,
         y: Math.sign(base.y || 1) * 0.72,
-        s: clamp(base.s * 2.1, 0.3, 0.42),
+        z: clamp((base.z || 0) * 0.7, -10, 3),
+        s: clamp(base.s * 2.0, 0.28, 0.42),
         drift: (base.drift || 0) * 0.5,
       };
     };
     const heroPose = () => {
       const h = page.hero;
-      if (!h) return { x: 0.1, y: 0, s: isMobile() ? 0.9 : 0.42, yaw: -24, pitch: 0.1 };
-      return { x: (h.x / view.w) * 2 - 1, y: 1 - ((h.docY - window.scrollY) / view.h) * 2, s: h.s, yaw: -24, pitch: 0.17 };
+      if (!h) return { x: 0.1, y: 0, z: 1.4, povRx: 0.3, povRy: 0, s: isMobile() ? 0.9 : 0.42, yaw: -24, pitch: 0.1 };
+      return {
+        x: (h.x / view.w) * 2 - 1,
+        y: 1 - ((h.docY - window.scrollY) / view.h) * 2,
+        z: 1.4,
+        povRx: 0.3,
+        povRy: 0,
+        s: h.s,
+        yaw: -24,
+        pitch: 0.17,
+      };
     };
 
-    // ---- state -----------------------------------------------------------------
+    const blendPoses = (a, b, t) => ({
+      x: lerp(a.x, b.x, t),
+      y: lerp(a.y, b.y, t),
+      z: lerp(a.z ?? 0, b.z ?? 0, t),
+      povRx: lerp(a.povRx ?? 0.26, b.povRx ?? 0.26, t),
+      povRy: lerp(a.povRy ?? 0, b.povRy ?? 0, t),
+      s: lerp(a.s, b.s, t),
+      yaw: lerpAngle(a.yaw ?? -20, b.yaw ?? -20, t),
+      pitch: lerp(a.pitch || 0, b.pitch || 0, t),
+      gear: lerp(a.gear || 0, b.gear || 0, t),
+      hide: t < 0.5 ? !!a.hide : !!b.hide,
+      flyby: (t < 0.5 ? a.flyby : b.flyby) || false,
+    });
+
+    // ---- state --------------------------------------------------------------
     const st = {
       x: -1.6,
       y: 0.35,
+      z: 0,
+      povRx: 0.3,
+      povRy: 0,
       s: 0.3,
       yaw: -24,
       pitch: 0,
@@ -360,6 +412,7 @@ export default function PlaneLayer() {
       gear: 0,
       vx: 0,
       vy: 0,
+      vz: 0,
       vs: 0,
       headRight: true,
       intro: reduce ? 1 : 0,
@@ -379,8 +432,6 @@ export default function PlaneLayer() {
       clock: 0,
     };
 
-    // Intro: arrive from the left, banking into the hero, once the page is
-    // revealed (store.loaded) and the takeoff has handed over.
     let introTween = null;
     let introWait = null;
     if (!reduce) {
@@ -400,7 +451,7 @@ export default function PlaneLayer() {
       }
     }
 
-    // ---- where the plane is on screen ---------------------------------------
+    // ---- screen projection --------------------------------------------------
     const S = planeBus.screen;
     S.rect = S.rect || { left: -9999, top: -9999, right: -9999, bottom: -9999 };
     const tmpV = new THREE.Vector3();
@@ -433,11 +484,8 @@ export default function PlaneLayer() {
       const cx = c.x;
       const cy = c.y;
       const n = toScreen(nosePt);
-      const nx = n.x;
-      const ny = n.y;
       const tl = toScreen(tailPt);
-      S.heading = (Math.atan2(ny - tl.y, nx - tl.x) * 180) / Math.PI;
-      // A jump (between sweep passes, after a resize) is not a velocity.
+      S.heading = (Math.atan2(n.y - tl.y, n.x - tl.x) * 180) / Math.PI;
       const jumped = lastSX !== null && Math.hypot(cx - lastSX, cy - lastSY) > Math.max(view.w, view.h) * 0.35;
       if (!jumped && dt > 0.001 && lastSX !== null) {
         S.vx = lerp(S.vx || 0, (cx - lastSX) / dt, 0.25);
@@ -455,37 +503,34 @@ export default function PlaneLayer() {
       return onScreen;
     };
 
-    // ---- interaction -----------------------------------------------------------
+    // ---- fast hit-testing (2D screen box + single ray on click) --------------
     const raycaster = new THREE.Raycaster();
     const ndc = new THREE.Vector2();
-    const OFFSETS = [
-      [0, 0],
-      [9, 0],
-      [-9, 0],
-      [0, 9],
-      [0, -9],
-    ];
-    // Exact test against the visible aircraft: projected box first, then
-    // rays through the pointer (with a little slack for thin wings).
-    const overPlane = (x, y) => {
-      if (!S.visible || S.opacity < 0.5) return false;
-      const pad = 12;
+    const overPlane = (x, y, exact = false) => {
+      if (!S.visible || S.opacity < 0.45) return false;
+      const pad = 10;
       if (x < S.rect.left - pad || x > S.rect.right + pad || y < S.rect.top - pad || y > S.rect.bottom + pad) return false;
-      for (const [ox, oy] of OFFSETS) {
-        ndc.set(((x + ox) / view.w) * 2 - 1, -((y + oy) / view.h) * 2 + 1);
-        raycaster.setFromCamera(ndc, camera);
-        const hits = raycaster.intersectObject(plane.group, true);
-        if (hits.some((h) => h.object.isMesh && h.object.visible)) return true;
-      }
-      return false;
+      // Fast elliptical/capsule test inside screen rect avoids per-move GLB raycasts!
+      const cx = (S.rect.left + S.rect.right) * 0.5;
+      const cy = (S.rect.top + S.rect.bottom) * 0.5;
+      const rx = Math.max(18, (S.rect.right - S.rect.left) * 0.52);
+      const ry = Math.max(18, (S.rect.bottom - S.rect.top) * 0.52);
+      const nx = (x - cx) / rx;
+      const ny = (y - cy) / ry;
+      if (nx * nx + ny * ny > 1.15) return false;
+      if (!exact) return true;
+      ndc.set((x / view.w) * 2 - 1, -(y / view.h) * 2 + 1);
+      raycaster.setFromCamera(ndc, camera);
+      const hits = raycaster.intersectObject(plane.group, true);
+      return hits.some((h) => h.object.isMesh && h.object.visible) || nx * nx + ny * ny <= 0.65;
     };
     const dialogOpen = () => {
       const s = getState();
       return s.palette || s.passport || s.menu || s.project != null || s.lightbox != null;
     };
-    const canGrab = (target, x, y) => {
-      if (target?.closest?.(INTERACTIVE) || dialogOpen()) return false;
-      if (!overPlane(x, y)) return false;
+    const canGrab = (targetEl, x, y, exact = false) => {
+      if (targetEl?.closest?.(INTERACTIVE) || dialogOpen()) return false;
+      if (!overPlane(x, y, exact)) return false;
       return !occluded(x, y, st.above ? ABOVE_Z : PLANE_Z);
     };
 
@@ -505,12 +550,11 @@ export default function PlaneLayer() {
       pointer.target = e.target;
       pointer.dirty = true;
     };
-    // Hover is resolved at most ~12 times a second, inside the frame loop.
     const updateHover = (now) => {
-      if (!pointer.dirty || now - pointer.lastCheck < 0.08) return;
+      if (!pointer.dirty || now - pointer.lastCheck < 0.09) return;
       pointer.dirty = false;
       pointer.lastCheck = now;
-      setHover(canGrab(pointer.target, pointer.x, pointer.y));
+      setHover(canGrab(pointer.target, pointer.x, pointer.y, false));
     };
     const onLeave = () => {
       pointer.dirty = false;
@@ -520,7 +564,7 @@ export default function PlaneLayer() {
       if (e.defaultPrevented || e.button !== 0) return;
       const sel = window.getSelection?.();
       if (sel && !sel.isCollapsed && String(sel).trim()) return;
-      if (!canGrab(e.target, e.clientX, e.clientY)) return;
+      if (!canGrab(e.target, e.clientX, e.clientY, true)) return;
       st.clicks += 1;
       if (!reduce) {
         gsap.to(st, { spin: st.spin + Math.PI * 2, duration: 1.15, ease: 'power2.inOut', overwrite: 'auto' });
@@ -532,33 +576,58 @@ export default function PlaneLayer() {
     document.documentElement.addEventListener('pointerleave', onLeave);
     window.addEventListener('click', onClick);
 
-    // ---- targets ---------------------------------------------------------------
-    const target = { x: 0, y: 0, s: 0.3, yaw: -24, gear: 0, pitch: 0, inHero: false, hide: false, loiter: 0 };
+    // ---- 3D scroll spline targets -------------------------------------------
+    const target = {
+      x: 0,
+      y: 0,
+      z: 0,
+      povRx: 0.3,
+      povRy: 0,
+      s: 0.3,
+      yaw: -24,
+      gear: 0,
+      pitch: 0,
+      inHero: false,
+      hide: false,
+      loiter: 0,
+      flybyAbove: false,
+    };
     const springTo = (key, goal, k, dt) => {
       st[key] += (goal - st[key]) * (1 - Math.exp(-k * dt));
     };
     const setTarget = (p, extra) => {
       target.x = p.x;
       target.y = p.y;
+      target.z = p.z ?? 0;
+      target.povRx = p.povRx ?? 0.26;
+      target.povRy = p.povRy ?? 0;
       target.s = p.s;
       target.yaw = p.yaw ?? -20;
       target.gear = p.gear || 0;
       target.pitch = p.pitch || 0;
       target.hide = !!p.hide;
+      target.flybyAbove = false;
       Object.assign(target, extra);
     };
 
-    // Which section is under the middle of the viewport, and how far through.
     const where = () => {
       const mid = window.scrollY + view.h * 0.5;
-      let cur = null;
-      let next = null;
-      for (const s of page.sections) {
-        if (s.top <= mid) cur = s;
-        else if (!next) next = s;
+      let idx = -1;
+      for (let i = 0; i < page.sections.length; i++) {
+        if (page.sections[i].top <= mid) idx = i;
+        else break;
       }
-      if (!cur) return { id: 'top', p: 0, next: next?.id };
-      return { id: cur.id, p: clamp((mid - cur.top) / Math.max(1, cur.bottom - cur.top), 0, 1), next: next?.id };
+      if (idx < 0) return { id: 'top', p: 0, prevId: null, nextId: page.sections[0]?.id || 'about' };
+      const cur = page.sections[idx];
+      const prev = idx > 0 ? page.sections[idx - 1] : null;
+      const next = idx + 1 < page.sections.length ? page.sections[idx + 1] : null;
+      const span = Math.max(1, cur.bottom - cur.top);
+      return {
+        id: cur.id,
+        p: clamp((mid - cur.top) / span, 0, 1),
+        prevId: prev?.id || null,
+        nextId: next?.id || null,
+      };
     };
 
     const routeTarget = () => {
@@ -566,38 +635,68 @@ export default function PlaneLayer() {
       const heroH = page.hero?.height || view.h;
       const heroBlend = smooth(clamp(window.scrollY / (heroH * 0.75), 0, 1));
       const at = where();
-      let pose;
       if (heroBlend < 1 || at.id === 'top') {
-        const out = poseFor(at.id === 'top' ? at.next || 'about' : at.id);
-        pose = {
-          x: lerp(hero.x, out.x, heroBlend),
-          y: lerp(hero.y, out.y, heroBlend),
-          s: lerp(hero.s, out.s, heroBlend),
-          yaw: heroBlend < 0.5 ? hero.yaw : out.yaw,
-          pitch: lerp(hero.pitch, out.pitch || 0, heroBlend),
-          gear: 0,
-        };
-        setTarget(pose, { inHero: heroBlend < 0.2, loiter: heroBlend });
+        const out = poseFor(at.id === 'top' ? at.nextId || 'about' : at.id);
+        const blended = blendPoses(hero, out, heroBlend);
+        // Climb surge in Z as we lift out of the Hero title!
+        blended.z += Math.sin(heroBlend * Math.PI) * 2.4;
+        setTarget(blended, { inHero: heroBlend < 0.2, loiter: heroBlend });
         return;
       }
-      pose = poseFor(at.id);
-      const drift = pose.drift || 0;
-      const toward = pose.yaw > 90 ? -1 : 1;
-      // Slide along the heading while the section scrolls past.
-      setTarget({ ...pose, x: pose.x + (at.p - 0.5) * drift * toward, y: pose.y + (0.5 - at.p) * drift * 0.4 }, { inHero: false, loiter: 1 });
+
+      const curBase = poseFor(at.id);
+      const drift = curBase.drift || 0;
+      const toward = Math.abs(wrapAngle((curBase.yaw ?? -20) - 180)) < 85 ? -1 : 1;
+
+      // Dynamic 3D depth modulation across the section:
+      // Swoops closer in 3D space at chapter transitions and retreats into
+      // serene atmospheric depth through the middle of content-dense chapters!
+      const transitionBell = Math.cos((at.p - 0.5) * Math.PI); // 1 in middle, 0 at edges
+      const edgeSwoop = 1 - transitionBell; // 1 at entry/exit boundaries
+      const zWave = (curBase.swoopZ || 0) * (edgeSwoop - 0.35);
+
+      let pose = {
+        ...curBase,
+        x: curBase.x + (at.p - 0.5) * drift * toward,
+        y: curBase.y + (0.5 - at.p) * drift * 0.42 + Math.sin(at.p * Math.PI * 2) * 0.05,
+        z: clamp((curBase.z ?? 0) + zWave, -15, 5.4),
+        povRx: (curBase.povRx ?? 0.26) + Math.sin(at.p * Math.PI) * 0.08,
+      };
+
+      // Smoothly blend across section boundaries (first 20% & last 20% of each chapter)
+      if (at.p < 0.2 && at.prevId && at.prevId !== 'top') {
+        const prevPose = poseFor(at.prevId);
+        pose = blendPoses(prevPose, pose, smooth(0.5 + (at.p / 0.2) * 0.5));
+      } else if (at.p > 0.8 && at.nextId) {
+        const nextPose = poseFor(at.nextId);
+        pose = blendPoses(pose, nextPose, smooth(((at.p - 0.8) / 0.2) * 0.5));
+      }
+
+      const flybyAbove = !!curBase.flyby && edgeSwoop > 0.72 && !isMobile();
+      setTarget(pose, { inHero: false, loiter: 1, flybyAbove });
     };
 
     const sweepTarget = (sw) => {
       const mobile = isMobile();
-      const s = Math.min(mobile ? 0.42 : 0.19, (0.45 * view.h) / view.w);
-      // From fully off one edge to fully off the other.
+      const s = Math.min(mobile ? 0.42 : 0.2, (0.45 * view.h) / view.w);
       const margin = 1 + s * 1.15;
       const dir = sw.dir < 0 ? -1 : 1;
-      setTarget({ x: dir * lerp(-margin, margin, clamp(sw.progress || 0, 0, 1)), y: 1 - 2 * clamp(sw.y ?? 0.5, 0.05, 0.95), s, yaw: dir > 0 ? -12 : 192 }, { inHero: false, loiter: 0 });
+      setTarget(
+        {
+          x: dir * lerp(-margin, margin, clamp(sw.progress || 0, 0, 1)),
+          y: 1 - 2 * clamp(sw.y ?? 0.5, 0.05, 0.95),
+          z: 2.5,
+          povRx: 0.24,
+          povRy: 0,
+          s,
+          yaw: dir > 0 ? -12 : 192,
+        },
+        { inHero: false, loiter: 0 },
+      );
       return dir;
     };
 
-    // ---- the loop --------------------------------------------------------------
+    // ---- main ticker --------------------------------------------------------
     const setLayer = (above) => {
       st.above = above;
       canvas.style.zIndex = planeBus.introSweep ? '105' : above ? String(ABOVE_Z) : '';
@@ -613,33 +712,95 @@ export default function PlaneLayer() {
       const now = performance.now() / 1000;
       const dt = clamp(now - st.lastTime, 0.0001, 0.05);
       st.lastTime = now;
+
+      // Ultra-fast idle skip when another 3D scene has borrowed the plane
+      if (planeBus.hidden.size > 0 && st.fade <= 0.002 && !planeBus.introSweep) {
+        if (st.opacity !== 0) {
+          st.opacity = 0;
+          canvas.style.opacity = '0';
+          S.visible = false;
+          S.opacity = 0;
+          trafficLabel.hidden = true;
+          if (hovering) setHover(false);
+        }
+        return;
+      }
+
       const aspect = view.w / view.h;
       if (st.intro >= 1) st.clock += dt;
 
-      // Where should we be?
       const introPass = planeBus.introSweep;
       const sw = planeBus.sweep;
       const sweeping = !!sw && st.intro >= 1;
       let dir = 1;
       if (sweeping) dir = sweepTarget(sw);
       else routeTarget();
+
+      // Seamless arrival handoff into #window-seat!
+      const winPose = planeBus.windowPose;
+      if (winPose && !sweeping && !introPass) {
+        const b = clamp(winPose.blend ?? 0, 0, 1);
+        if (b > 0.001) {
+          setTarget(
+            {
+              x: lerp(target.x, winPose.x ?? 0, b),
+              y: lerp(target.y, winPose.y ?? 0.04, b),
+              z: lerp(target.z, winPose.z ?? 2.8, b),
+              povRx: lerp(target.povRx, winPose.povRx ?? 0.14, b),
+              povRy: lerp(target.povRy, winPose.povRy ?? -0.05, b),
+              s: lerp(target.s, winPose.s ?? (isMobile() ? 0.68 : 0.48), b),
+              yaw: lerpAngle(target.yaw, winPose.yaw ?? -32, b),
+              pitch: lerp(target.pitch, winPose.pitch ?? 0.03, b),
+              gear: 0,
+              hide: false,
+            },
+            { inHero: false, loiter: 1 - b, flybyAbove: !!winPose.above },
+          );
+        }
+      }
+
+      // Final runway landing handoff
       const landing = planeBus.landingPose;
       if (landing) {
         const blend = landing.blend ?? 1;
-        setTarget({ x: lerp(target.x, landing.x, blend), y: lerp(target.y, landing.y, blend), s: lerp(target.s, landing.s, blend), yaw: target.yaw, gear: landing.gear }, { inHero: false, loiter: 0 });
+        setTarget(
+          {
+            x: lerp(target.x, landing.x, blend),
+            y: lerp(target.y, landing.y, blend),
+            z: lerp(target.z, 3.2, blend),
+            povRx: lerp(target.povRx, 0.3, blend),
+            povRy: 0,
+            s: lerp(target.s, landing.s, blend),
+            yaw: target.yaw,
+            gear: landing.gear,
+          },
+          { inHero: false, loiter: 0 },
+        );
       }
-      // In the work archive the plane makes a timed low pass above the list.
-      if (now - archiveCheck > 0.5) {
+
+      if (now - archiveCheck > 0.8) {
         archiveCheck = now;
         archive = document.querySelector('.archive');
       }
       let archivePass = false;
-      if (!landing && !sweeping && archive) {
+      if (!landing && !winPose && !sweeping && archive) {
         const r = archive.getBoundingClientRect();
         const p = (st.clock % 28) / 28;
         if (r.top < view.h * 0.7 && r.bottom > view.h * 0.2 && p < 0.65) {
           archivePass = true;
-          setTarget({ x: lerp(-1.25, 1.25, p / 0.65), y: 0.26 + Math.sin((p / 0.65) * Math.PI * 2) * 0.28, s: Math.min(0.24, 0.48 / aspect), yaw: -12 }, { inHero: false, loiter: 0 });
+          const q = p / 0.65;
+          setTarget(
+            {
+              x: lerp(-1.25, 1.25, q),
+              y: 0.26 + Math.sin(q * Math.PI * 2) * 0.26,
+              z: 3.6 * Math.sin(q * Math.PI),
+              povRx: 0.22,
+              povRy: 0,
+              s: Math.min(0.24, 0.48 / aspect),
+              yaw: -14,
+            },
+            { inHero: false, loiter: 0 },
+          );
         }
       }
       if (sweeping !== st.sweeping) {
@@ -647,89 +808,106 @@ export default function PlaneLayer() {
         if (!sweeping) st.headRight = st.vx >= 0;
       }
 
-      // Follow the pointer a little in the hero; loiter on a slow figure of
-      // eight while the reader stays in one section.
+      // Gentle 3D orbital loiter when resting in a chapter
       const heroIdle = target.inHero ? 1 : 0;
-      target.x += st.pointerX * 0.014 * heroIdle;
-      target.y += st.pointerY * 0.012 * heroIdle;
+      target.x += st.pointerX * 0.016 * heroIdle;
+      target.y += st.pointerY * 0.014 * heroIdle;
       if (sweeping) target.y += Math.sin(now * 1.7) * 0.012;
       else if (!landing && st.intro >= 1) {
         const l = target.loiter;
-        target.x += Math.sin(now * 0.31) * 0.06 * l + Math.sin(now * 0.7) * 0.006 * heroIdle;
-        target.y += Math.sin(now * 0.62) * 0.04 * l + Math.cos(now * 0.9) * 0.008 * heroIdle;
+        target.x += Math.sin(now * 0.31) * 0.055 * l + Math.sin(now * 0.7) * 0.006 * heroIdle;
+        target.y += Math.sin(now * 0.62) * 0.038 * l + Math.cos(now * 0.9) * 0.008 * heroIdle;
+        target.z += Math.cos(now * 0.42) * 0.85 * l;
       }
 
-      // The takeoff hand-over: one pass across the clearing cloud.
-      if (introPass) setTarget({ x: -1.35 + 2.7 * introPass.progress, y: 1 - 2 * introPass.y, s: isMobile() ? 0.58 : 0.34, yaw: -12 }, { inHero: false, loiter: 0 });
+      if (introPass) {
+        setTarget(
+          { x: -1.35 + 2.7 * introPass.progress, y: 1 - 2 * introPass.y, z: 2.2, povRx: 0.26, povRy: 0, s: isMobile() ? 0.58 : 0.34, yaw: -12 },
+          { inHero: false, loiter: 0 },
+        );
+      }
       const intro = introPass ? 1 : st.intro;
       const goalX = lerp(-1.7, target.x, intro);
       const goalY = lerp(0.42, target.y, intro);
+      const goalZ = lerp(-4.0, target.z, intro);
 
       let prevX = st.x;
       let prevY = st.y;
+      let prevZ = st.z;
       let prevS = st.s;
-      // Between sweep passes the plane is off screen: jump straight to the
-      // next pass instead of flying a visible diagonal back.
+
       const targetOff = Math.abs(goalX) > 1 + target.s * 0.9;
       if (sweeping && !onScreen && targetOff) {
         st.x = goalX;
         st.y = goalY;
+        st.z = goalZ;
         st.s = target.s;
         st.yaw = target.yaw;
         prevX = st.x;
         prevY = st.y;
+        prevZ = st.z;
         prevS = st.s;
         resetTrails();
       } else if (sweeping) {
         springTo('x', goalX, 7, dt);
         springTo('y', goalY, 5, dt);
+        springTo('z', goalZ, 5, dt);
         springTo('s', target.s, 4, dt);
       } else {
-        const k = intro < 1 ? 60 : landing ? 18 : target.inHero ? 6 : 2.4;
+        const winK = winPose?.blend > 0.1 ? 6.5 : 0;
+        const k = intro < 1 ? 60 : landing ? 18 : winK || (target.inHero ? 6 : 2.8);
         springTo('x', goalX, k, dt);
         springTo('y', goalY, target.inHero ? 14 : k, dt);
-        springTo('s', lerp(0.22, target.s, intro), landing ? 18 : target.inHero ? 6 : 2.2, dt);
+        springTo('z', goalZ, winK || 2.6, dt);
+        springTo('s', lerp(0.22, target.s, intro), landing ? 18 : winK || (target.inHero ? 6 : 2.5), dt);
       }
+      springTo('povRx', target.povRx, 2.8, dt);
+      springTo('povRy', target.povRy, 2.8, dt);
+
       if (introPass) {
         st.x = goalX;
         st.y = goalY;
+        st.z = goalZ;
         st.s = target.s;
       }
       springTo('gear', target.gear, 2.5, dt);
-      springTo('sectionFade', target.hide ? 0 : 1, target.hide ? 1.6 : 3, dt);
-      st.vx = lerp(st.vx, (st.x - prevX) / dt, 0.12);
-      st.vy = lerp(st.vy, (st.y - prevY) / dt, 0.12);
-      st.vs = lerp(st.vs, (st.s - prevS) / dt, 0.1);
+      springTo('sectionFade', target.hide ? 0 : 1, target.hide ? 1.8 : 3.2, dt);
+      st.vx = lerp(st.vx, (st.x - prevX) / dt, 0.14);
+      st.vy = lerp(st.vy, (st.y - prevY) / dt, 0.14);
+      st.vz = lerp(st.vz, (st.z - prevZ) / dt, 0.12);
+      st.vs = lerp(st.vs, (st.s - prevS) / dt, 0.12);
 
-      // Heading follows the motion when moving, otherwise the pose; growing
-      // (coming closer) turns the nose towards the viewer.
+      // 3D heading responds to lateral velocity AND Z-depth velocity (flying toward/away from camera!)
       const speed = Math.hypot(st.vx * aspect, st.vy);
       let goalYaw = target.yaw;
       if (intro < 1) goalYaw = -24 - Math.sin(intro * Math.PI) * 12;
       else if (sweeping) {
         const right = Math.abs(st.vx) > 0.25 ? st.vx > 0 : dir > 0;
         goalYaw = right ? -12 : 192;
+      } else if (winPose?.blend > 0.35) {
+        goalYaw = target.yaw;
       } else if (target.inHero) {
         goalYaw = target.yaw + st.pointerX * 6;
-      } else if (speed > 0.12) {
+      } else if (speed > 0.14 || Math.abs(st.vz) > 1.2) {
         if (st.vx > 0.06) st.headRight = true;
         else if (st.vx < -0.06) st.headRight = false;
-        const toward = clamp(14 + st.vs * 260, 2, 60);
-        goalYaw = st.headRight ? -toward : 180 + toward;
-      } else goalYaw += Math.sin(now * 0.3) * 3;
+        // Positive vz = surging closer toward viewer; negative vz = diving deep into the background!
+        const depthTurn = clamp(22 + st.vz * 6.5 + st.vs * 180, -52, 68);
+        goalYaw = st.headRight ? -depthTurn : 180 + depthTurn;
+      } else goalYaw += Math.sin(now * 0.3) * 3.5;
+
       const dyaw = wrapAngle(goalYaw - st.yaw);
-      st.yaw += dyaw * (1 - Math.exp(-(sweeping ? 4.5 : 2.6) * dt));
+      st.yaw += dyaw * (1 - Math.exp(-(sweeping ? 4.5 : 3.0) * dt));
 
-      // Body-frame pitch: positive is nose-up whichever way we face.
       const heroPitch = target.inHero ? Math.sin(now * 0.8) * 0.02 : 0;
-      const goalPitch = clamp(st.vy * 0.55, -0.45, 0.45) + target.pitch + st.pointerY * 0.06 * heroIdle + heroPitch;
-      const scrollBank = clamp((scrollState.velocity || 0) / 6000, -0.35, 0.35);
+      const goalPitch = clamp(st.vy * 0.5 + st.vz * 0.018, -0.45, 0.45) + target.pitch + st.pointerY * 0.06 * heroIdle + heroPitch;
+      const scrollBank = clamp((scrollState.velocity || 0) / 5500, -0.42, 0.42);
       const rock = Math.sin(now * 0.9) * 0.05 * (1 - (sweeping ? 1 : 0)) + (sweeping ? 0.1 + Math.sin(now * 1.1) * 0.05 : 0);
-      const goalRoll = clamp(-dyaw * 0.014 - st.vy * 0.15 + scrollBank, -0.9, 0.9) + st.pointerX * -0.1 * heroIdle + rock;
-      springTo('pitch', goalPitch, 3, dt);
-      springTo('roll', goalRoll, 3, dt);
+      const goalRoll = clamp(-dyaw * 0.016 - st.vy * 0.15 + scrollBank, -0.92, 0.92) + st.pointerX * -0.1 * heroIdle + rock;
+      springTo('pitch', goalPitch, 3.2, dt);
+      springTo('roll', goalRoll, 3.2, dt);
 
-      // Turbulence egg: sustained, very fast scrolling.
+      // Turbulence easter egg
       const v = Math.abs(scrollState.velocity || 0);
       st.fastFor = v > 7000 ? st.fastFor + dt : Math.max(0, st.fastFor - dt * 2);
       if (st.fastFor > 0.35) {
@@ -741,12 +919,13 @@ export default function PlaneLayer() {
       }
       st.shake = Math.max(0, st.shake - dt * 0.8);
 
-      // Apply to the model.
-      const hh = halfH();
-      const hw = halfW();
+      // Apply 3D frustum coordinates at real depth st.z!
+      const hh = halfHAt(st.z);
+      const hw = halfWAt(st.z);
       const shakeX = st.shake ? (Math.random() - 0.5) * 0.06 * st.shake : 0;
       const shakeY = st.shake ? (Math.random() - 0.5) * 0.06 * st.shake : 0;
-      pivot.position.set(st.x * hw + shakeX, st.y * hh + shakeY, 0);
+      pivot.position.set(st.x * hw + shakeX, st.y * hh + shakeY, st.z);
+      pivot.rotation.set(st.povRx, st.povRy, 0);
       const scale = (st.s * hw * 2) / 4;
       pivot.scale.setScalar(scale);
       plane.group.rotation.order = 'YZX';
@@ -755,12 +934,14 @@ export default function PlaneLayer() {
       plane.setGear(st.gear);
       pivot.updateMatrixWorld(true);
 
-      // Visibility: fade out while any scene borrows the plane.
-      st.fade += ((planeBus.hidden.size ? 0 : 1) - st.fade) * (1 - Math.exp(-6 * dt));
+      // Visibility & z-layering
+      st.fade += ((planeBus.hidden.size ? 0 : 1) - st.fade) * (1 - Math.exp(-7 * dt));
       if (st.fade < 0.002) st.fade = 0;
-      const wantAbove = !!introPass || !!planeBus.aboveContent || archivePass || !!landing?.touchdown;
+      const wantAbove = !!introPass || !!planeBus.aboveContent || archivePass || target.flybyAbove || !!landing?.touchdown;
       if (wantAbove !== st.above) setLayer(wantAbove);
-      const opacity = Math.round(st.fade * (sweeping || introPass ? 1 : st.sectionFade) * 1000) / 1000;
+      // Subtle atmospheric aerial perspective when deep in background (-z)
+      const depthAtmosphere = st.z < -4 ? clamp(1 + (st.z + 4) * 0.022, 0.72, 1) : 1;
+      const opacity = Math.round(st.fade * (sweeping || introPass ? 1 : st.sectionFade * depthAtmosphere) * 1000) / 1000;
       if (opacity !== st.opacity) {
         st.opacity = opacity;
         canvas.style.opacity = String(opacity);
@@ -774,24 +955,28 @@ export default function PlaneLayer() {
         return;
       }
 
-      // Light it for the real time of day in Lalitpur.
       const night = relight();
+      // Modulate specular crispness with 3D depth (brighter up close, softer in far mist)
+      const depthLight = clamp(1 + st.z * 0.035, 0.75, 1.22);
+      sun.intensity = baseSunIntensity * depthLight;
+      rim.intensity = baseRimIntensity * (st.z < -4 ? 1.25 : 1);
       plane.update(now, { night, landing: st.gear });
 
-      // Contrails while cruising fast.
-      const strength = clamp((speed - 0.25) * 0.8, 0, sweeping ? 0.4 : 0.55) * (1 - st.gear) * (target.inHero ? 0 : 1);
+      // 3D contrails
+      const speed3D = Math.hypot(speed, Math.abs(st.vz) * 0.08);
+      const strength = clamp((speed3D - 0.18) * 0.85, 0, sweeping ? 0.42 : 0.58) * (1 - st.gear) * (target.inHero ? 0 : 1);
       trails.forEach((trail, k) => {
         const pt = plane.exhausts[k].clone().applyMatrix4(plane.group.matrixWorld);
         trail.points.unshift({ p: pt });
         if (trail.points.length > TRAIL) trail.points.pop();
-        const width = 0.05 * scale;
+        const width = 0.048 * scale;
         for (let j = 0; j < TRAIL; j++) {
           const cur = trail.points[Math.min(j, trail.points.length - 1)];
           const next = trail.points[Math.min(j + 1, trail.points.length - 1)];
           const dx = cur.p.x - next.p.x;
           const dy = cur.p.y - next.p.y;
           const len = Math.hypot(dx, dy) || 1;
-          const w = width * (1 + j * 0.06);
+          const w = width * (1 + j * 0.065);
           const nx = (-dy / len) * w;
           const ny = (dx / len) * w;
           const o = j * 6;
@@ -807,16 +992,17 @@ export default function PlaneLayer() {
         }
         trail.geo.attributes.position.needsUpdate = true;
         trail.geo.attributes.alpha.needsUpdate = true;
-        trail.mat.uniforms.uStrength.value += (strength - trail.mat.uniforms.uStrength.value) * 0.1;
+        trail.mat.uniforms.uStrength.value += (strength - trail.mat.uniforms.uStrength.value) * 0.12;
         trail.mat.uniforms.uColor.value.setRGB(lerp(1, 0.75, night), lerp(1, 0.8, night), lerp(1, 0.95, night));
       });
 
-      // Kalyani and friends: distant traffic with a radar-style tag.
+      // Distant traffic
       const traffic = cruiseTraffic(st.clock);
-      passing.group.visible = traffic.visible && !planeBus.hidden.size && !landing && !introPass && !sweeping && !target.inHero && !target.hide && st.clock > 16;
+      passing.group.visible =
+        traffic.visible && !planeBus.hidden.size && !landing && !winPose && !introPass && !sweeping && !target.inHero && !target.hide && st.clock > 16;
       if (passing.group.visible) {
-        const z = -14;
-        const h = (14 - z) * Math.tan((camera.fov / 2) * DEG);
+        const z = -16;
+        const h = (CAM_Z - z) * Math.tan((camera.fov / 2) * DEG);
         const x = traffic.direction * (-1.22 + 2.44 * traffic.progress);
         const y = 0.55 - Math.sin(traffic.progress * Math.PI) * 0.24;
         passing.group.position.set(x * h * aspect, y * h, z);
@@ -828,15 +1014,15 @@ export default function PlaneLayer() {
         trafficLabel.style.top = `${(-y * 0.5 + 0.5) * view.h + 18}px`;
       }
       trafficLabel.hidden = !passing.group.visible;
+
       renderer.render(scene, camera);
+      adaptiveDpr.sample(dt, view.w, view.h);
     };
 
     let reducedTimer = null;
     let heroIO = null;
     let still = null;
     if (reduce) {
-      // Still, but present: parked between the name lines, hidden once the
-      // hero has scrolled away (or while a scene borrows the plane).
       let heroVisible = true;
       const applyOpacity = () => {
         const o = heroVisible && !planeBus.hidden.size ? 1 : 0;
@@ -852,11 +1038,13 @@ export default function PlaneLayer() {
         const p = heroPose();
         st.x = p.x;
         st.y = p.y;
+        st.z = p.z;
         st.s = p.s;
         st.yaw = p.yaw;
-        const hw = halfW();
-        const hh = halfH();
-        pivot.position.set(st.x * hw, st.y * hh, 0);
+        const hw = halfWAt(st.z);
+        const hh = halfHAt(st.z);
+        pivot.position.set(st.x * hw, st.y * hh, st.z);
+        pivot.rotation.set(0.3, 0, 0);
         pivot.scale.setScalar((st.s * hw * 2) / 4);
         plane.group.rotation.order = 'YZX';
         plane.group.rotation.set(-0.08, st.yaw * DEG, p.pitch);
@@ -895,7 +1083,6 @@ export default function PlaneLayer() {
     };
     document.addEventListener('visibilitychange', onVis);
 
-    // Re-light when the theme changes.
     const mo = new MutationObserver(() => {
       envKey = '';
       if (still) still();
