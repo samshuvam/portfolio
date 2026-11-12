@@ -1,6 +1,8 @@
-import L, { useCopy } from '../../i18n/Text';
 import { useState } from 'react';
+import dict from '../../i18n/ui/lab';
+import { localDigits, useLang, useT } from '../../i18n';
 import { Term } from '../ui/Term';
+import { sound } from '../../lib/sound';
 
 // An illustration of why segmented generation beats one big prompt on a
 // small model. Evidence chunks arrive in retrieval order; the naive pipeline
@@ -8,29 +10,24 @@ import { Term } from '../ui/Term';
 // of the template its own window. The +203% is the measured result.
 
 const SECTIONS = [
-  { name: 'Background', need: [520, 380, 300] },
-  { name: 'Method', need: [640, 420] },
-  { name: 'Results', need: [560, 480, 360] },
-  { name: 'Limits', need: [300, 260] },
+  { key: 'secBackground', need: [520, 380, 300] },
+  { key: 'secMethod', need: [640, 420] },
+  { key: 'secResults', need: [560, 480, 360] },
+  { key: 'secLimits', need: [300, 260] },
 ];
 const ALL = SECTIONS.flatMap((s, si) => s.need.map((n, ci) => ({ n, si, ci })));
+const TOTAL = ALL.reduce((a, c) => a + c.n, 0);
+// Retrieval order interleaves sections: the first chunk of each, then the second...
+const ORDER = [...ALL].sort((a, b) => a.ci - b.ci || a.si - b.si);
+const PRESETS = [1024, 2048, 4096];
 
-export default function TokenLab() {
-  const c=useCopy();
-  const [budget, setBudget] = useState(2048);
-  const total = ALL.reduce((a, c) => a + c.n, 0);
-
-  // Naive: one window, chunks in retrieval order (interleaved), cut at budget.
-  const order = [...ALL].sort((a, b) => a.ci - b.ci || a.si - b.si);
+function run(budget) {
   let used = 0;
-  const naive = order.map((c) => {
+  const naive = ORDER.map((c) => {
     const fits = used + c.n <= budget;
     if (fits) used += c.n;
     return { ...c, fits };
   });
-  const naiveCovered = naive.filter((c) => c.fits).reduce((a, c) => a + c.n, 0) / total;
-
-  // Segmented: each section gets the full budget for its own chunks.
   const seg = SECTIONS.map((s) => {
     let u = 0;
     return s.need.map((n) => {
@@ -39,47 +36,94 @@ export default function TokenLab() {
       return { n, fits };
     });
   });
-  const segCovered = seg.flat().filter((c) => c.fits).reduce((a, c) => a + c.n, 0) / total;
+  const kept = (list) => list.filter((c) => c.fits).reduce((a, c) => a + c.n, 0);
+  return { naive, seg, used, naiveKept: kept(naive), segKept: kept(seg.flat()) };
+}
+
+export default function TokenLab() {
+  const t = useT(dict);
+  const lang = useLang();
+  const [budget, setBudget] = useState(2048);
+  const { naive, seg, used, naiveKept, segKept } = run(budget);
+  const d = (n) => localDigits(Number(n).toLocaleString('en-US'), lang);
+  const naivePct = Math.round((naiveKept / TOTAL) * 100);
+  const segPct = Math.round((segKept / TOTAL) * 100);
 
   return (
     <div className="lab-demo">
       <div className="lab-controls">
         <label className="lab-slider">
-          <span> <L text={"Model"} /> <Term id="context-window"> <L text={"context window"} /> </Term> <b>{budget.toLocaleString()} tokens</b>
+          <span>
+            {t('tokWindowPre')} <Term id="context-window">{t('tokWindowTerm')}</Term> <b>{t('tokens', { n: d(budget) })}</b>
           </span>
-          <input type="range" min="512" max="4096" step="128" value={budget} onChange={(e) => setBudget(+e.target.value)} />
+          <input type="range" min="512" max="4096" step="128" value={budget} aria-valuetext={t('tokens', { n: d(budget) })} onChange={(e) => setBudget(+e.target.value)} />
         </label>
+        <div className="lab-buttons" role="group" aria-label={t('tokPresets')}>
+          {PRESETS.map((p) => (
+            <button
+              key={p}
+              type="button"
+              className={`chip lab-toggle ${budget === p ? 'is-on' : ''}`}
+              aria-pressed={budget === p}
+              onClick={() => {
+                sound.click();
+                setBudget(p);
+              }}
+            >
+              {localDigits(`${p / 1024}K`, lang)}
+            </button>
+          ))}
+        </div>
       </div>
+      <p className="lab-need t-mono">{t('tokNeed', { n: d(TOTAL) })}</p>
 
       <div className="token-grid">
         <div className="token-col">
-          <p className="token-head"> <L text={"One big prompt"} /> <span>{Math.round(naiveCovered * 100)}% of evidence used</span>
+          <p className="token-head">
+            {t('naiveHead')}
+            <span>{t('used', { p: d(naivePct) })}</span>
           </p>
+          <div className="token-meter" aria-hidden="true">
+            <i style={{ transform: `scaleX(${naivePct / 100})` }} />
+          </div>
           <div className="token-window" style={{ '--fill': Math.min(1, used / budget) }}>
             {naive.map((c, i) => (
-              <span key={i} className={`token-chunk s${c.si} ${c.fits ? '' : 'is-cut'}`} style={{ flexGrow: c.n }} title={`${SECTIONS[c.si].name}: ${c.n} tokens`} />
+              <span key={i} className={`token-chunk s${c.si} ${c.fits ? '' : 'is-cut'}`} style={{ flexGrow: c.n }} title={t('chunkTitle', { s: t(SECTIONS[c.si].key), n: d(c.n) })} />
             ))}
           </div>
-          <p className="token-caption"> <L text={"Chunks arrive in retrieval order. Past the budget they are simply cut, so whole sections lose their evidence."} /> </p>
+          <p className="token-cut">{naiveKept < TOTAL ? t('tokCut', { n: d(TOTAL - naiveKept) }) : t('tokNoneCut')}</p>
+          <p className="token-caption">{t('naiveCap')}</p>
         </div>
 
-        <div className="token-col">
-          <p className="token-head"> <L text={"Segmented generation"} /> <span>{Math.round(segCovered * 100)}% of evidence used</span>
+        <div className="token-col" data-win={segPct > naivePct || undefined}>
+          <p className="token-head">
+            {t('segHead')}
+            <span>{t('used', { p: d(segPct) })}</span>
           </p>
+          <div className="token-meter" aria-hidden="true">
+            <i style={{ transform: `scaleX(${segPct / 100})` }} />
+          </div>
           {SECTIONS.map((s, si) => (
-            <div key={s.name} className="token-seg">
-              <span className="token-seg-name">{s.name}</span>
+            <div key={s.key} className="token-seg">
+              <span className="token-seg-name">{t(s.key)}</span>
               <div className="token-window small">
                 {seg[si].map((c, i) => (
-                  <span key={i} className={`token-chunk s${si} ${c.fits ? '' : 'is-cut'}`} style={{ flexGrow: c.n }} />
+                  <span key={i} className={`token-chunk s${si} ${c.fits ? '' : 'is-cut'}`} style={{ flexGrow: c.n }} title={t('chunkTitle', { s: t(s.key), n: d(c.n) })} />
                 ))}
               </div>
             </div>
           ))}
-          <p className="token-caption"> <L text={"The template plans the document first. Each section gets a full window of its own evidence, and citations are checked before anything is written."} /> </p>
+          <p className="token-cut">{segKept < TOTAL ? t('tokCut', { n: d(TOTAL - segKept) }) : t('tokNoneCut')}</p>
+          <p className="token-caption">{t('segCap')}</p>
         </div>
       </div>
-      <p className="lab-note"> <L text={"A toy model of the idea. The real pipeline, measured on a 500-query benchmark, scored"} /> <b>+203%</b> <L text={"over a naive"} /> <Term id="rag">RAG</Term> <L text={"baseline."} /> </p>
+      <p className="sr-only" aria-live="polite">
+        {t('naiveHead')}: {t('used', { p: d(naivePct) })}. {t('segHead')}: {t('used', { p: d(segPct) })}.
+      </p>
+      {budget <= 640 && <p className="lab-tip">{t('tokJoke')}</p>}
+      <p className="lab-note">
+        {t('tokNotePre')} <b>+{localDigits(203, lang)}%</b> {t('tokNoteMid')} <Term id="rag">RAG</Term> {t('tokNotePost')}
+      </p>
     </div>
   );
 }

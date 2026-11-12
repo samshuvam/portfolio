@@ -240,3 +240,60 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ---- Interactive Lalitpur Matka Chiya Warmer ---------------------------- */
+.now-live-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.now-temp-pill {
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--bg) 25%, transparent);
+  font: 600 0.64rem/1 var(--font-mono);
+  opacity: 0.82;
+}
+
+.now-chiya-box {
+  margin-top: 0.5rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: var(--radius-md);
+  border: 1px solid color-mix(in oklab, var(--bg) 22%, transparent);
+  background: color-mix(in oklab, var(--bg) 8%, transparent);
+}
+
+.now-chiya-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.42rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: 600 0.78rem/1.2 var(--font-sans);
+  cursor: pointer;
+}
+
+.now-chiya-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin: 0.55rem 0 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  opacity: 0.9;
+}
+
+.now-chiya-note svg {
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+  color: var(--accent);
+}

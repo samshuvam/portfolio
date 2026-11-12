@@ -8,6 +8,7 @@ import { useResolvedTheme } from '../ThemeSync';
 import { findEgg, toast } from '../../lib/eggs';
 import { sound } from '../../lib/sound';
 import { reducedMotion } from '../../lib/motion';
+import './hangar.css';
 
 // Fig. 1: the A350 SUV-1478 as an interactive engineering figure. The WebGL
 // scene (src/three/HangarScene.js) loads only when the figure comes near the
@@ -46,7 +47,7 @@ function Key({ k, label, pressed, current, onClick, className = '', title, refCb
   );
 }
 
-export default function AircraftFigure() {
+export default function AircraftFigure({ onCheck }) {
   const t = useT(dict);
   const lang = useLang();
   const world = useWorld();
@@ -88,6 +89,10 @@ export default function AircraftFigure() {
   const [enginesOn, setEnginesOn] = useState(false);
   const [announce, setAnnounce] = useState('');
 
+  const checkRef = useRef(onCheck);
+  checkRef.current = onCheck;
+  const check = useCallback((id) => checkRef.current?.(id), []);
+
   tRef.current = t;
   langRef.current = lang;
   activeRef.current = active;
@@ -122,9 +127,10 @@ export default function AircraftFigure() {
       setFinished((v) => (v === s.finished ? v : s.finished));
       setGear((v) => (v === s.gear ? v : s.gear));
       setEnginesOn((v) => (v === s.enginesOn ? v : s.enginesOn));
+      if (s.enginesOn) check('start');
       setLights((v) => (LIGHTS.every((id) => v[id] === s.lights[id]) ? v : s.lights));
     },
-    [writeReadout]
+    [writeReadout, check]
   );
 
   useEffect(() => {
@@ -193,6 +199,7 @@ export default function AircraftFigure() {
           onTick,
           onPhase: (i, auto) => {
             setPhase(i);
+            if (i === PHASES.length - 1) check('ten');
             setAnnounce(tRef.current('announce', { n: localDigits(i + 1, langRef.current), name: tRef.current(`phase_${PHASES[i]}`) }));
             if (auto && i === 4) sound.click();
           },
@@ -203,6 +210,7 @@ export default function AircraftFigure() {
           },
           onRoll: () => findEgg('roll'),
           onLiftoff: () => sound.whoosh(0.7),
+          onTurn: () => check('turn'),
         });
         if (!scene) {
           setStatus('error');
@@ -315,17 +323,21 @@ export default function AircraftFigure() {
   };
   const toggleDrawing = () => {
     sound.click();
+    check('drawing');
+    inkedRef.current = true;
     switchDrawing(!drawing);
   };
   const chooseView = (id) => {
     sound.click();
     const next = id === view ? null : id;
+    if (next) check('inspect');
     setView(next);
     sceneRef.current?.setView(next);
   };
   const cycleInspect = () => {
     const i = view ? VIEWS.indexOf(view) : -1;
     const next = i + 1 < VIEWS.length ? VIEWS[i + 1] : null;
+    if (next) check('inspect');
     sound.click();
     setView(next);
     sceneRef.current?.setView(next);
@@ -399,7 +411,7 @@ export default function AircraftFigure() {
   const tikaLine = festive === 'dashain' && dashain ? (dashain.days === 0 ? t('dashainToday') : dashain.days === 1 ? t('dashainTomorrow') : dashain.days > 1 ? t('dashainDays', { n: localDigits(dashain.days, lang) }) : '') : '';
   const bsDate = lang === 'en' ? world.bs.en : world.bs.np;
   const viewLabel = view ? t(`view_${view}`) : '';
-  const hint = active || (status === 'ready' && !coarse && false) ? (coarse ? t('hintActiveTouch') : t('hintActive')) : coarse ? t('hintTouch') : t('hintMouse');
+  const hint = active ? (coarse ? t('hintActiveTouch') : t('hintActive')) : coarse ? t('hintTouch') : t('hintMouse');
   const playLabel = finished ? t('replay') : playing ? t('pause') : t('play');
 
   return (
@@ -609,6 +621,7 @@ export default function AircraftFigure() {
           </p>
         )}
         <p>
+          <span className="hfig-caption-lead">{t('captionLead')}</span>
           {t('caption')} {t(sunUp ? 'captionSun' : 'captionMoon')}
         </p>
         <p className="hfig-credit">

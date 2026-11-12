@@ -1,6 +1,6 @@
 // The Lab: four small simulations of the research (memory, airspace, tokens, fly).
 // Sentences that wrap a glossary <Term> are split into Pre / Term / Post parts.
-export default {
+const base = {
   en: {
     // Section
     titleA: 'Play with',
@@ -263,4 +263,147 @@ export default {
     start: 'उड़ान भरू',
     again: 'फेर उड़ाउ',
   },
+};
+
+// Added with the Lab polish: figure frames, the plain-words explainers and
+// the new controls.
+const more = {
+  en: {
+    kicker: 'The lab',
+    kickerNote: 'Four working models',
+    fig: 'Fig. {n}',
+    basedOn: 'Based on',
+    openCase: 'Read the case study',
+    plainHead: 'The idea in plain words',
+    stepProblem: 'The problem',
+    stepTrick: 'The trick',
+    stepWhy: 'Why it matters',
+    illustrative: 'Illustration, real mechanics',
+    live: 'Live',
+    pausedOff: 'Paused off screen',
+
+    memProblem: 'An assistant that remembers everything gets slow and muddled. One that remembers nothing is useless.',
+    memTrick: 'Treat memories the way a brain does: each one fades on a forgetting curve, every recall makes it sturdier, and a sleep phase consolidates what mattered. The rest is pruned.',
+    memWhy: 'The assistant keeps a small, useful memory on consumer hardware instead of an ever growing pile.',
+    memPlay: 'Play the week',
+    memPause: 'Pause',
+    memTip: 'Tip: add a recall just as the curve dips, the way you revise right before an exam.',
+    memRecalls: 'Recalls: {n}',
+
+    airProblem: 'Thousands of drones and eVTOLs over one city cannot all queue for a human controller.',
+    airTrick: 'Every aircraft publishes where it will be over the next seconds: a path in space and time. When two paths claim the same sky at the same moment, one climbs or holds long before they get close.',
+    airWhy: 'Conflicts are solved early and automatically, and weather becomes just another shape to route around.',
+    airLegendPath: 'Next 10 seconds',
+    airLegendLevels: 'Altitude bands 1 to 3',
+    airLegendConflict: 'Predicted conflict',
+    airPause: 'Pause traffic',
+    airResume: 'Resume traffic',
+    airStormDropped: 'Storm cell dropped. Flights near it are rerouting.',
+
+    tokProblem: 'A small model has a small context window. Stuff all the evidence into one prompt and the overflow is silently cut.',
+    tokTrick: 'Plan the document first, then write it one section at a time, each with a full window of only its own evidence. Citations are checked before anything is rendered.',
+    tokWhy: 'On a 500 query benchmark the real pipeline beat a naive RAG baseline by 203 percent.',
+    tokPresets: 'Window presets',
+    tokCut: '{n} tokens cut',
+    tokNoneCut: 'Nothing cut',
+    tokNeed: 'Evidence needed: {n} tokens',
+
+    flyProblem: 'Near rooftops an eVTOL manages its height every second: too low meets a tower, too high leaves the safe corridor.',
+    flyTrick: 'Hold to climb, let go to sink, and thread each vertiport ring. It is the corridor idea from the air traffic research, seen from the pilot seat.',
+    flyWhy: 'Predictable corridors are what let a city say yes to air taxis. Ten safe arrivals also earns a passport stamp.',
+  },
+  ne: {
+    kicker: 'प्रयोगशाला',
+    kickerNote: 'चारवटा चल्ने मोडेल',
+    fig: 'चित्र {n}',
+    basedOn: 'आधार',
+    openCase: 'केस स्टडी पढ्नुहोस्',
+    plainHead: 'सजिलो भाषामा विचार',
+    stepProblem: 'समस्या',
+    stepTrick: 'उपाय',
+    stepWhy: 'किन महत्त्वपूर्ण',
+    illustrative: 'चित्रण, यान्त्रिकी साँचो',
+    live: 'प्रत्यक्ष',
+    pausedOff: 'स्क्रिनबाहिर रोकिएको',
+
+    memProblem: 'सबै कुरा सम्झने असिस्टेन्ट ढिलो र अलमलिन्छ। केही नसम्झने असिस्टेन्ट काम लाग्दैन।',
+    memTrick: 'सम्झनालाई दिमागले जस्तै व्यवहार गर्ने: हरेक सम्झना बिर्सने कर्भमा धमिलिँदै जान्छ, हरेक पटक दोहोर्‍याउँदा बलियो हुन्छ, र निद्राको चरणले महत्त्वपूर्ण कुरा पक्का गर्छ। बाँकी हटाइन्छ।',
+    memWhy: 'असिस्टेन्टले बढ्दै जाने थुप्रोको सट्टा सामान्य हार्डवेयरमै सानो र काम लाग्ने सम्झना राख्छ।',
+    memPlay: 'हप्ता चलाउनुहोस्',
+    memPause: 'रोक्नुहोस्',
+    memTip: 'सुझाव: कर्भ झर्न लाग्दा दोहोर्‍याउनुहोस्, जसरी परीक्षाअघि दोहोर्‍याइन्छ।',
+    memRecalls: 'दोहोर्‍याइ: {n}',
+
+    airProblem: 'एउटै शहरमाथिका हजारौं ड्रोन र eVTOL सबैले मानिस नियन्त्रकको पालो पर्खन सक्दैनन्।',
+    airTrick: 'हरेक विमानले अबका केही सेकेन्डमा आफू कहाँ हुनेछ भनेर सार्वजनिक गर्छ: ठाउँ र समयको बाटो। दुई बाटोले एउटै समयमा एउटै आकाश दाबी गरे भने, नजिक आउनुभन्दा धेरै अघि नै एउटा माथि चढ्छ वा पर्खन्छ।',
+    airWhy: 'टक्कर चाँडै र आफैं टारिन्छ, र मौसम पनि घुमेर जाने अर्को आकार मात्र बन्छ।',
+    airLegendPath: 'अर्को १० सेकेन्ड',
+    airLegendLevels: 'उचाइ तह १ देखि ३',
+    airLegendConflict: 'अनुमानित टक्कर',
+    airPause: 'यातायात रोक्नुहोस्',
+    airResume: 'यातायात चलाउनुहोस्',
+    airStormDropped: 'आँधी खस्यो। नजिकका उडानले बाटो बदल्दैछन्।',
+
+    tokProblem: 'सानो मोडेलको कन्टेक्स्ट विन्डो पनि सानो हुन्छ। सबै प्रमाण एउटै प्रम्प्टमा कोचे भने बढी भएको भाग चुपचाप काटिन्छ।',
+    tokTrick: 'पहिले कागजातको योजना, अनि एक पटकमा एउटा खण्ड लेख्ने, हरेकलाई आफ्नै प्रमाणको पूरा विन्डो दिएर। केही देखाउनुअघि सन्दर्भ जाँचिन्छ।',
+    tokWhy: '५०० प्रश्नको बेन्चमार्कमा असली पाइपलाइनले सामान्य RAG भन्दा २०३ प्रतिशत राम्रो गर्‍यो।',
+    tokPresets: 'विन्डोका तयारी साइज',
+    tokCut: '{n} टोकन काटियो',
+    tokNoneCut: 'केही काटिएन',
+    tokNeed: 'चाहिने प्रमाण: {n} टोकन',
+
+    flyProblem: 'छाना नजिक eVTOL ले हरेक सेकेन्ड उचाइ सम्हाल्नुपर्छ: धेरै तल भए टावर, धेरै माथि भए सुरक्षित करिडोरबाहिर।',
+    flyTrick: 'माथि चढ्न थिचिराख्नुहोस्, तल झर्न छोड्नुहोस्, र हरेक भर्टिपोर्ट घेराबाट छिर्नुहोस्। हवाई यातायात अनुसन्धानको करिडोर विचार, पाइलटको सिटबाट।',
+    flyWhy: 'अनुमान गर्न सकिने करिडोरले नै शहरलाई एयर ट्याक्सीलाई हुन्छ भन्न दिन्छ। दसवटा सुरक्षित अवतरणमा पासपोर्ट छाप पनि।',
+  },
+  mai: {
+    kicker: 'प्रयोगशाला',
+    kickerNote: 'चारि टा चलैत मोडल',
+    fig: 'चित्र {n}',
+    basedOn: 'आधार',
+    openCase: 'केस स्टडी पढ़ू',
+    plainHead: 'सहज भाषा मे विचार',
+    stepProblem: 'समस्या',
+    stepTrick: 'उपाय',
+    stepWhy: 'किएक जरूरी अछि',
+    illustrative: 'चित्रण, यान्त्रिकी सत्य',
+    live: 'लाइव',
+    pausedOff: 'स्क्रीन सँ बाहर रुकल',
+
+    memProblem: 'सभ किछु मोन राखय बला असिस्टेन्ट धीमा आ ओझराएल भ जाइत अछि। किछु मोन नहि राखय बला कोनो काजक नहि।',
+    memTrick: 'मोन केँ दिमाग जकाँ बरतू: सभ याद बिसरबाक कर्भ पर धुमिल होइत जाइत अछि, सभ बेर दोहराएला सँ मजगूत होइत अछि, आ निन्नक चरण जरूरी बात पक्का करैत अछि। बाँकी हटा देल जाइत अछि।',
+    memWhy: 'असिस्टेन्ट बढ़ैत ढेरक बदला साधारण हार्डवेयर पर छोट आ काजक मोन रखैत अछि।',
+    memPlay: 'सप्ताह चलाउ',
+    memPause: 'रोकू',
+    memTip: 'सुझाव: कर्भ खसय लागय तखने दोहराउ, जेना परीक्षा सँ ठीक पहिने दोहराबैत छी।',
+    memRecalls: 'दोहराओल: {n}',
+
+    airProblem: 'एकहि शहर पर हजारो ड्रोन आ eVTOL सभ मनुक्ख नियन्त्रकक पारी नहि ताकि सकैत अछि।',
+    airTrick: 'सभ विमान बतबैत अछि जे अगिला किछु सेकेन्ड मे ओ कतय रहत: स्थान आ समयक बाट। जँ दू टा बाट एकहि समय मे एकहि आकाश माँगय, त लग अयबा सँ बहुत पहिने एकटा ऊपर चढ़ैत अछि वा रुकैत अछि।',
+    airWhy: 'टक्कर जल्दी आ अपने टरि जाइत अछि, आ मौसम घुमि क जयबाक एकटा आर आकार मात्र बनि जाइत अछि।',
+    airLegendPath: 'अगिला १० सेकेन्ड',
+    airLegendLevels: 'ऊँचाइक तह १ सँ ३',
+    airLegendConflict: 'अनुमानित टक्कर',
+    airPause: 'यातायात रोकू',
+    airResume: 'यातायात चलाउ',
+    airStormDropped: 'आँधी खसल। लगक उड़ान सभ बाट बदलि रहल अछि।',
+
+    tokProblem: 'छोट मोडलक कन्टेक्स्ट विन्डो सेहो छोट होइत अछि। सभ प्रमाण एकहि प्रम्प्ट मे ठूसब त बेसी बला भाग चुपचाप काटल जाइत अछि।',
+    tokTrick: 'पहिने दस्तावेजक योजना, फेर एक बेर मे एकटा खण्ड लिखू, सभ केँ अपन प्रमाणक पूरा विन्डो दैत। किछु देखयबा सँ पहिने सन्दर्भ जाँचल जाइत अछि।',
+    tokWhy: '५०० प्रश्नक बेन्चमार्क पर असली पाइपलाइन साधारण RAG सँ २०३ प्रतिशत नीक केलक।',
+    tokPresets: 'विन्डोक तैयार साइज',
+    tokCut: '{n} टोकन काटल गेल',
+    tokNoneCut: 'किछु नहि काटल गेल',
+    tokNeed: 'चाही प्रमाण: {n} टोकन',
+
+    flyProblem: 'छतक लग eVTOL केँ सभ सेकेन्ड ऊँचाइ सम्हारय पड़ैत अछि: बड़ नीचाँ त टावर, बड़ ऊपर त सुरक्षित करिडोर सँ बाहर।',
+    flyTrick: 'ऊपर चढ़बाक लेल दबौने राखू, नीचाँ अयबाक लेल छोड़ू, आ सभ भर्टिपोर्ट घेरा मे सँ निकलू। हवाई यातायात शोधक करिडोर विचार, पाइलटक सीट सँ।',
+    flyWhy: 'अनुमान लगाबय जोग करिडोरे शहर केँ एयर ट्याक्सी लेल हँ कहय दैत अछि। दसटा सुरक्षित अवतरण पर पासपोर्ट छाप सेहो।',
+  },
+};
+
+export default {
+  en: { ...base.en, ...more.en },
+  ne: { ...base.ne, ...more.ne },
+  mai: { ...base.mai, ...more.mai },
 };

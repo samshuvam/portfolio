@@ -1,3 +1,11 @@
+/* ==========================================================================
+   Navigation: the bar (logo, section pill with a sliding highlight and the
+   reading progress, tools) and the full-screen flight plan sheet.
+   Wide (1280+): everything in the bar. 1024 to 1279: the talk toggle, sound
+   and palette move into the sheet. Below 1024: the pill goes too and the
+   menu button opens the sheet.
+   ========================================================================== */
+
 .nav {
   position: fixed;
   top: 0;
@@ -7,23 +15,27 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem;
   height: 72px;
-  padding: 0 clamp(0.75rem, 2.4vw, 1.75rem);
-  transition: transform 0.6s var(--ease-out);
+  padding: 0 clamp(0.75rem, 2.2vw, 1.75rem);
+  transition: translate 0.6s var(--ease-out);
   pointer-events: none;
 }
 .nav > * {
   pointer-events: auto;
 }
 .nav.is-hidden {
-  transform: translateY(-110%);
+  translate: 0 -110%;
 }
 .nav:focus-within {
-  transform: translateY(0);
+  translate: 0 0;
 }
 
+/* ---- logo -------------------------------------------------------------- */
+
 .nav-logo {
+  position: relative;
+  flex-shrink: 0;
   display: grid;
   place-items: center;
   width: 46px;
@@ -34,61 +46,141 @@
   font-size: 22px;
   line-height: 1;
   text-decoration: none;
-  box-shadow: var(--shadow);
-  transition: transform 0.5s var(--ease-out), background-color 0.4s;
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--ink) 30%, transparent),
+    var(--shadow);
+  transition:
+    transform 0.5s var(--ease-spring),
+    background-color 0.4s,
+    color 0.4s;
 }
-.nav-logo:hover {
-  transform: rotate(-12deg) scale(1.06);
-  background: var(--accent);
-  color: var(--accent-ink);
+@media (hover: hover) {
+  .nav-logo:hover {
+    transform: rotate(-12deg) scale(1.06);
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
 }
 .nav-logo span {
   transform: translateY(-1px);
 }
+/* During Dashain the logo wears a small tika. */
+:root[data-festival='dashain'] .nav-logo::after {
+  content: '';
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  width: 6px;
+  height: 8px;
+  margin-left: -3px;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: var(--tika);
+  box-shadow: 0 0 0 1.5px var(--ink);
+}
+
+/* ---- section pill ------------------------------------------------------ */
 
 .nav-pill {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 0.15rem;
+  gap: 0.1rem;
+  min-width: 0;
   padding: 0.3rem;
   border-radius: 999px;
-  border: 1px solid var(--line);
-  background: color-mix(in oklab, var(--surface) 72%, transparent);
-  backdrop-filter: blur(16px) saturate(1.3);
-  -webkit-backdrop-filter: blur(16px) saturate(1.3);
-  box-shadow: var(--shadow);
+  border: 1px solid var(--frost-edge);
+  background: var(--frost-surface);
+  -webkit-backdrop-filter: var(--frost-blur);
+  backdrop-filter: var(--frost-blur);
+  box-shadow: var(--frost-shadow);
+  overflow: hidden;
+}
+.nav-pill-ind {
+  position: absolute;
+  top: 0.3rem;
+  bottom: 0.3rem;
+  left: 0;
+  width: var(--ind-w, 0);
+  translate: var(--ind-x, 0) 0;
+  border-radius: 999px;
+  background: var(--ink);
+  opacity: var(--ind-o, 0);
+  transition:
+    translate 0.55s var(--ease-out),
+    width 0.55s var(--ease-out),
+    opacity 0.3s;
 }
 .nav-pill a {
-  padding: 0.45rem 0.85rem;
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0 0.8rem;
   border-radius: 999px;
   color: var(--ink-2);
-  font: 500 0.88rem/1 var(--font-sans);
+  font: 550 0.86rem/1 var(--font-sans);
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color 0.3s, color 0.3s;
+  transition:
+    background-color 0.3s,
+    color 0.3s;
 }
-.nav-pill a:hover {
-  color: var(--ink);
-  background: color-mix(in oklab, var(--ink) 6%, transparent);
+@media (hover: hover) {
+  .nav-pill a:not([aria-current]):hover {
+    color: var(--ink);
+    background: color-mix(in oklab, var(--ink) 7%, transparent);
+  }
 }
 .nav-pill a[aria-current='true'] {
-  background: var(--ink);
   color: var(--bg);
 }
+.nav-pill a:focus-visible {
+  outline-offset: -2px;
+}
+.nav-progress {
+  position: absolute;
+  left: 1.1rem;
+  right: 1.1rem;
+  bottom: 1px;
+  height: 2px;
+  border-radius: 2px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.nav-progress i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--accent-fg));
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+
+/* ---- tools ------------------------------------------------------------- */
 
 .nav-tools {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+.nav-tools .icon-btn {
+  background: var(--frost-surface);
+  border-color: var(--frost-edge);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
 }
 .nav-clock {
-  margin-right: 0.35rem;
-  padding: 0.4rem 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 2.5rem;
+  padding: 0 0.85rem;
   border-radius: 999px;
-  background: color-mix(in oklab, var(--surface) 72%, transparent);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--line);
+  border: 1px solid var(--frost-edge);
+  background: var(--frost-surface);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
   font: 500 0.78rem/1 var(--font-mono);
   color: var(--ink);
   white-space: nowrap;
@@ -97,23 +189,43 @@
 .nav-clock span {
   color: var(--ink-3);
 }
+.nav-clock i,
+.nav-sheet-live i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #2fa36b;
+  box-shadow: 0 0 0 0 rgb(47 163 107 / 0.5);
+  animation: nav-live 2.4s ease-out infinite;
+}
+@keyframes nav-live {
+  70% {
+    box-shadow: 0 0 0 7px rgb(47 163 107 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(47 163 107 / 0);
+  }
+}
 .nav-yap {
   display: flex;
   padding: 0.2rem;
   border-radius: 999px;
-  border: 1px solid var(--line);
-  background: color-mix(in oklab, var(--surface) 72%, transparent);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--frost-edge);
+  background: var(--frost-surface);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
 }
 .nav-yap button {
-  padding: 0.38rem 0.7rem;
+  min-height: 2rem;
+  padding: 0 0.7rem;
   border-radius: 999px;
   border: 0;
   background: transparent;
   color: var(--ink-3);
   font: 600 0.76rem/1 var(--font-sans);
-  transition: background-color 0.3s, color 0.3s;
+  transition:
+    background-color 0.3s,
+    color 0.3s;
 }
 .nav-yap button[aria-pressed='true'] {
   background: var(--accent);
@@ -123,89 +235,291 @@
   display: inline-flex;
   align-items: center;
   gap: 0.15rem;
-  height: 2.4rem;
+  height: 2.5rem;
   padding: 0 0.85rem;
   border-radius: 999px;
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   background: var(--ink);
   color: var(--bg);
   font: 600 0.8rem/1 var(--font-mono);
   transition: transform 0.3s var(--ease-out);
 }
-.nav-k:hover {
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .nav-k:hover {
+    transform: translateY(-1px);
+  }
 }
+
+/* Menu button: two lines that cross into an X. */
 .nav-menu-btn {
-  display: none;
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--frost-edge);
+  background: var(--frost-surface);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  color: var(--ink);
+  transition: background-color 0.3s, color 0.3s;
 }
+.nav.is-menu .nav-menu-btn {
+  background: var(--ink);
+  color: var(--bg);
+}
+.nav-burger {
+  position: relative;
+  display: block;
+  width: 18px;
+  height: 10px;
+}
+.nav-burger i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1.75px;
+  border-radius: 2px;
+  background: currentColor;
+  transition:
+    translate 0.4s var(--ease-out),
+    rotate 0.4s var(--ease-out);
+}
+.nav-burger i:first-child {
+  top: 0;
+}
+.nav-burger i:last-child {
+  bottom: 0;
+}
+.nav.is-menu .nav-burger i:first-child {
+  translate: 0 4.1px;
+  rotate: 45deg;
+}
+.nav.is-menu .nav-burger i:last-child {
+  translate: 0 -4.1px;
+  rotate: -45deg;
+}
+
+/* ---- the flight plan sheet --------------------------------------------- */
 
 .nav-sheet {
   position: fixed;
   inset: 0;
   z-index: calc(var(--z-nav) - 1);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 88px var(--gutter) 2rem;
-  background: var(--bg);
-  clip-path: circle(0% at calc(100% - 2.5rem) 2.25rem);
-  transition: clip-path 0.7s var(--ease-in-out);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background:
+    radial-gradient(70rem 40rem at 100% 0%, color-mix(in oklab, var(--accent) 14%, transparent), transparent 65%),
+    radial-gradient(50rem 30rem at 0% 100%, var(--festival-b), transparent 70%),
+    var(--bg);
+  clip-path: circle(0% at calc(100% - 2.6rem) 2.25rem);
+  transition:
+    clip-path 0.7s var(--ease-in-out),
+    visibility 0s linear 0.7s;
   visibility: hidden;
 }
 .nav-sheet.is-open {
-  clip-path: circle(150% at calc(100% - 2.5rem) 2.25rem);
+  clip-path: circle(150% at calc(100% - 2.6rem) 2.25rem);
   visibility: visible;
+  transition: clip-path 0.7s var(--ease-in-out);
 }
-.nav-sheet nav {
+.nav-sheet-inner {
   display: grid;
-  gap: 0.2rem;
-  overflow-y: auto;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+  max-width: 1400px;
+  min-height: 100%;
+  margin-inline: auto;
+  padding: 92px var(--gutter) calc(2rem + env(safe-area-inset-bottom, 0px));
 }
-.nav-sheet nav a {
+.nav-sheet-side {
+  display: grid;
+  align-content: start;
+  gap: 0.55rem;
+}
+.nav-sheet-clock {
+  font: 650 clamp(2.4rem, 9vw, 4rem)/1 var(--font-display);
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.nav-sheet-clock span {
+  font: 500 0.8rem/1 var(--font-mono);
+  letter-spacing: 0.1em;
+  color: var(--ink-3);
+}
+.nav-sheet-live,
+.nav-sheet-fest,
+.nav-sheet-dest {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  color: var(--ink-2);
+}
+.nav-sheet-fest {
+  color: color-mix(in oklab, var(--tika) 75%, var(--ink));
+  font-weight: 600;
+}
+:root[data-theme='night'] .nav-sheet-fest {
+  color: #ff9a7a;
+}
+.nav-sheet-dest {
+  font: 500 0.74rem/1.4 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+:root:is([data-lang='ne'], [data-lang='mai']) .nav-sheet-dest {
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+.nav-sheet-plan {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 1.5rem 2rem;
+  align-content: start;
+}
+.nav-sheet-phase h3 {
   display: flex;
   align-items: baseline;
-  gap: 0.9rem;
-  padding: 0.35rem 0;
-  font: 700 clamp(1.7rem, 7vw, 2.6rem)/1.05 var(--font-display);
-  letter-spacing: -0.04em;
+  gap: 0.6rem;
+  margin: 0 0 0.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--line);
+  font: 600 0.74rem/1.2 var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+:root:is([data-lang='ne'], [data-lang='mai']) .nav-sheet-phase h3 {
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+.nav-sheet-phase h3 span {
+  color: var(--accent-fg);
+}
+.nav-sheet-phase[data-now] h3 {
+  color: var(--ink);
+  border-bottom-color: var(--accent-fg);
+}
+.nav-sheet-phase ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nav-sheet-phase li {
+  opacity: 0;
+  translate: 0 14px;
+  transition:
+    opacity 0.45s,
+    translate 0.6s var(--ease-out);
+}
+.nav-sheet.is-open .nav-sheet-phase li {
+  opacity: 1;
+  translate: 0 0;
+}
+.nav-sheet-phase a {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.3rem 0;
   color: var(--ink);
   text-decoration: none;
-  opacity: 0;
-  transform: translateY(16px);
-  transition: opacity 0.5s, transform 0.6s var(--ease-out);
 }
-.nav-sheet.is-open nav a {
-  opacity: 1;
-  transform: none;
+.nav-sheet-phase a .t-mono {
+  flex-shrink: 0;
+  width: 5.2rem;
+  color: var(--ink-3);
 }
-.nav-sheet nav a span {
-  width: 4.2rem;
+.nav-sheet-phase a b {
+  font: 700 clamp(1.35rem, 4.6vw, 1.8rem)/1.1 var(--font-display);
+  letter-spacing: -0.03em;
+  transition:
+    color 0.25s,
+    translate 0.35s var(--ease-out);
+}
+@media (hover: hover) {
+  .nav-sheet-phase a:hover b {
+    color: var(--accent-fg);
+    translate: 4px 0;
+  }
+}
+.nav-sheet-phase a[aria-current='location'] b {
+  color: var(--accent-fg);
+}
+.nav-sheet-phase a[aria-current='location'] .t-mono {
   color: var(--accent-fg);
 }
 .nav-sheet-tools {
   display: flex;
-  gap: 0.6rem;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+.nav-sheet-tools .nav-yap button {
+  min-height: 2.5rem;
+  padding: 0 0.95rem;
+}
+.nav-sheet-close {
+  margin-left: auto;
+  width: 2.75rem;
+  height: 2.75rem;
 }
 
-@media (max-width: 1180px) {
+@media (min-width: 900px) {
+  .nav-sheet-inner {
+    grid-template-columns: minmax(14rem, 0.32fr) minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    gap: 2.5rem 4rem;
+  }
+  .nav-sheet-tools {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---- responsive bar ---------------------------------------------------- */
+
+@media (max-width: 1360px) {
   .nav-clock {
     display: none;
+  }
+}
+@media (max-width: 1279px) {
+  .nav-tools > .nav-yap,
+  .nav-tools > .nav-k,
+  .nav-tools > .nav-hide-sm {
+    display: none;
+  }
+  .nav-pill a {
+    padding: 0 0.68rem;
   }
 }
 @media (max-width: 1023px) {
   .nav-pill {
     display: none;
   }
-  .nav-menu-btn {
-    display: inline-grid;
-  }
 }
 @media (max-width: 520px) {
-  .nav-hide-sm {
-    display: none;
-  }
   .nav {
     height: 64px;
+  }
+  .nav-sheet-inner {
+    padding-top: 80px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-sheet,
+  .nav-sheet.is-open {
+    transition: none;
+  }
+  .nav-clock i,
+  .nav-sheet-live i {
+    animation: none;
   }
 }

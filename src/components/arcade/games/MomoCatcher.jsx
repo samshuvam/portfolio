@@ -5,6 +5,8 @@ import { localDigits, useLang, useT } from '../../../i18n';
 import { sound } from '../../../lib/sound';
 import { alpha, claim, clamp, font, isButtonKey, mixColor, pickJoke, rand, rr, useBest, useGameLoop, usePalette, useReduced, useStage } from './b-kit';
 import { Hud, Pad, Panel, Pips } from './b-ui';
+import { shake } from './juice';
+import { sfx } from '../sfx';
 
 // Momo Catcher: catch steamed, fried and jhol momos on your plate, dodge the
 // chillies, grab the achar bowl for double points. Every ten momos the
@@ -47,7 +49,7 @@ function pickType(s) {
   return 'jhol';
 }
 
-export default function MomoCatcher({ active = true, onScore }) {
+export default function MomoCatcher({ active = true, onScore, onOver }) {
   const t = useT(dict);
   const lang = useLang();
   const pal = usePalette();
@@ -92,7 +94,9 @@ export default function MomoCatcher({ active = true, onScore }) {
     s.over = true;
     const isNew = submitBest(s.score);
     onScore?.(s.score);
-    sound.bowl(0.9);
+    onOver?.(s.score);
+    if (isNew && s.score > 0) sfx.fanfare();
+    else sound.bowl(0.9);
     setResult({ score: s.score, caught: s.caught, isNew, joke: pickJoke(['food'], lang) });
     setHud((hh) => ({ ...hh, score: s.score, lives: 0 }));
     setPhase('over');
@@ -152,6 +156,7 @@ export default function MomoCatcher({ active = true, onScore }) {
           s.combo = 0;
           s.lives -= 1;
           sound.flap();
+          shake(wrapRef.current, 4);
           pop(s, it.x, 284, tRef.current('mcDropped'), 'warn');
           setLive(tRef.current('mcDropped'));
           if (!reduce) for (let i = 0; i < 6; i++) s.parts.push({ x: it.x, y: 296, vx: rand(-60, 60), vy: rand(-90, -30), life: 0.5, c: '#e9dcc4' });
@@ -194,6 +199,7 @@ export default function MomoCatcher({ active = true, onScore }) {
       s.lives -= 1;
       s.combo = 0;
       sound.stamp();
+      shake(wrapRef.current, 7);
       const text = tRef.current('mcSpicy');
       pop(s, it.x, PLATE_Y - 30, text, 'warn');
       setLive(text);

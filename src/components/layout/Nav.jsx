@@ -168,8 +168,8 @@ export default function Nav() {
           <button type="button" className="icon-btn" onClick={() => setAppearanceOpen(true)} aria-label={appearanceLabel} aria-haspopup="dialog" title={appearanceLabel}>
             <ThemeIcon size={17} weight="bold" />
           </button>
-          <button type="button" className="icon-btn nav-hide-sm" aria-pressed={soundOn} aria-label={soundOn ? t('nav.mute') : t('nav.unmute')} title={soundOn ? t('nav.mute') : t('nav.unmute')} onClick={toggleSound}>
-            {soundOn ? <SpeakerHighIcon size={17} weight="bold" /> : <SpeakerSlashIcon size={17} weight="bold" />}
+          <button type="button" className="icon-btn nav-sound-btn nav-hide-sm" aria-pressed={soundOn} aria-label={soundOn ? t('nav.mute') : t('nav.unmute')} title={soundOn ? t('nav.mute') : t('nav.unmute')} onClick={toggleSound}>
+            <SoundWaveIcon active={soundOn} />
           </button>
           <button type="button" className="nav-k nav-hide-sm" onClick={() => setState({ palette: true })} aria-label={t('nav.palette')} title={t('nav.palette')}>
             <CommandIcon size={15} weight="bold" />K
@@ -291,5 +291,61 @@ function Sheet({ sheetRef, open, active, go, t, tc, lang, loc, clock, yap, setYa
         </div>
       </div>
     </div>
+  );
+}
+
+// MDX-inspired live sine-wave audio polyline (sound-wave.Bk67aFaV.js).
+function SoundWaveIcon({ active }) {
+  const polyRef = useRef(null);
+
+  useEffect(() => {
+    const poly = polyRef.current;
+    if (!poly) return undefined;
+    const width = 22;
+    const height = 14;
+    const centerY = height / 2;
+    const pointsCount = 24;
+
+    if (!active || reducedMotion()) {
+      const flat = Array.from({ length: pointsCount }, (_, i) => {
+        const x = (i / (pointsCount - 1)) * width;
+        return `${x.toFixed(1)},${centerY.toFixed(1)}`;
+      }).join(' ');
+      poly.setAttribute('points', flat);
+      return undefined;
+    }
+
+    let raf = 0;
+    let phase = 0;
+    const tick = () => {
+      phase += 0.14;
+      const pts = [];
+      for (let i = 0; i < pointsCount; i++) {
+        const t = i / (pointsCount - 1);
+        const x = t * width;
+        // Envelope tapers at both ends so the wave stays anchored inside the pill
+        const env = Math.sin(t * Math.PI);
+        const y = centerY + Math.sin(t * Math.PI * 2.6 + phase) * 4.4 * env;
+        pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+      }
+      poly.setAttribute('points', pts.join(' '));
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [active]);
+
+  return (
+    <svg className="nav-sound-wave" width="22" height="14" viewBox="0 0 22 14" aria-hidden="true">
+      <polyline
+        ref={polyRef}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points="0,7 22,7"
+      />
+    </svg>
   );
 }

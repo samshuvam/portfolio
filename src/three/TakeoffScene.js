@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { createAirliner } from './airliner.js';
+import { createAirliner, createSkyEnvironment } from './airliner.js';
 import { skyColors, mix } from '../components/hero/sky.js';
 
 // The opening scene: Flight SUV-1478 departing Janakpur Airport (JKR / VNJP),
@@ -115,31 +115,206 @@ function fieldsTexture(season) {
   const tones = FIELD_TONES[season] || FIELD_TONES.sharad;
   const rand = rng(2504);
   return canvasTex(
-    512,
-    512,
+    1024,
+    1024,
     (g, w, h) => {
       g.fillStyle = tones[0];
       g.fillRect(0, 0, w, h);
-      const cell = 32;
+      const cell = 64;
       for (let y = 0; y < h; y += cell) {
         let x = 0;
         while (x < w) {
           const pw = cell * (1 + Math.floor(rand() * 3));
+          const cw = Math.min(pw, w - x);
           g.fillStyle = tones[Math.floor(rand() * tones.length)];
-          g.fillRect(x, y, Math.min(pw, w - x), cell);
-          // furrows
-          g.fillStyle = 'rgba(0,0,0,0.05)';
-          for (let k = 2; k < cell; k += 4) g.fillRect(x, y + k, Math.min(pw, w - x), 1);
+          g.fillRect(x, y, cw, cell);
+          // crop rows, in the plot's own direction
+          g.fillStyle = 'rgba(0,0,0,0.06)';
+          if (rand() > 0.5) for (let k = 3; k < cell; k += 6) g.fillRect(x, y + k, cw, 2);
+          else for (let k = 3; k < cw; k += 6) g.fillRect(x + k, y, 2, cell);
           x += pw;
         }
       }
-      // bunds between plots
-      g.fillStyle = 'rgba(232,220,180,0.32)';
-      for (let y = 0; y < h; y += cell) g.fillRect(0, y, w, 2);
-      for (let i = 0; i < 70; i++) g.fillRect(Math.floor(rand() * 16) * 32, Math.floor(rand() * 16) * 32, 2, cell);
+      // speckle, so the plots read as crops and soil rather than paint
+      const img = g.getImageData(0, 0, w, h);
+      const d = img.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const n = (rand() - 0.5) * 26;
+        d[i] += n;
+        d[i + 1] += n;
+        d[i + 2] += n * 0.7;
+      }
+      g.putImageData(img, 0, 0);
+      // bunds between plots, and a few ponds and village paths
+      g.fillStyle = 'rgba(214,200,160,0.42)';
+      for (let y = 0; y < h; y += cell) g.fillRect(0, y, w, 3);
+      for (let i = 0; i < 120; i++) g.fillRect(Math.floor(rand() * 16) * cell, Math.floor(rand() * 16) * cell, 3, cell);
+      g.fillStyle = 'rgba(70,96,110,0.55)';
+      for (let i = 0; i < 6; i++) {
+        g.beginPath();
+        g.ellipse(rand() * w, rand() * h, 10 + rand() * 18, 7 + rand() * 12, rand() * 3, 0, Math.PI * 2);
+        g.fill();
+      }
     },
-    { repeat: [14, 14] },
+    { repeat: [10, 10] },
   );
+}
+
+// Mown airfield grass: soft noise and the long stripes a tractor leaves.
+function grassTexture(base) {
+  const rand = rng(31);
+  return canvasTex(
+    512,
+    512,
+    (g, w, h) => {
+      g.fillStyle = base;
+      g.fillRect(0, 0, w, h);
+      for (let x = 0; x < w; x += 64) {
+        g.fillStyle = (x / 64) % 2 ? 'rgba(255,255,230,0.025)' : 'rgba(0,30,0,0.025)';
+        g.fillRect(x, 0, 64, h);
+      }
+      const img = g.getImageData(0, 0, w, h);
+      const d = img.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const n = (rand() - 0.5) * 22;
+        d[i] += n * 0.8;
+        d[i + 1] += n;
+        d[i + 2] += n * 0.5;
+      }
+      g.putImageData(img, 0, 0);
+      g.fillStyle = 'rgba(120,96,50,0.18)';
+      for (let i = 0; i < 90; i++) g.fillRect(rand() * w, rand() * h, 2 + rand() * 6, 1 + rand() * 3);
+    },
+    { repeat: [24, 4] },
+  );
+}
+
+// Asphalt: aggregate grain, darker rubber streaks down the centre where the
+// wheels run, and lighter patch repairs. Tiles along the runway's length.
+function asphaltTexture() {
+  const rand = rng(909);
+  return canvasTex(
+    256,
+    1024,
+    (g, w, h) => {
+      g.fillStyle = '#44474c';
+      g.fillRect(0, 0, w, h);
+      const img = g.getImageData(0, 0, w, h);
+      const d = img.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const n = (rand() - 0.5) * 34;
+        d[i] += n;
+        d[i + 1] += n;
+        d[i + 2] += n;
+      }
+      g.putImageData(img, 0, 0);
+      // wheel tracks either side of the centreline (main gear at about 5 m)
+      for (const cx of [w * 0.33, w * 0.67]) {
+        const grad = g.createLinearGradient(cx - 30, 0, cx + 30, 0);
+        grad.addColorStop(0, 'rgba(20,20,22,0)');
+        grad.addColorStop(0.5, 'rgba(20,20,22,0.28)');
+        grad.addColorStop(1, 'rgba(20,20,22,0)');
+        g.fillStyle = grad;
+        g.fillRect(cx - 30, 0, 60, h);
+      }
+      g.fillStyle = 'rgba(160,160,150,0.08)';
+      for (let i = 0; i < 7; i++) g.fillRect(rand() * w * 0.8, rand() * h, 20 + rand() * 50, 30 + rand() * 90);
+      g.strokeStyle = 'rgba(15,15,15,0.35)';
+      g.lineWidth = 1;
+      for (let i = 0; i < 14; i++) {
+        g.beginPath();
+        let x = rand() * w;
+        let y = rand() * h;
+        g.moveTo(x, y);
+        for (let k = 0; k < 6; k++) {
+          x += (rand() - 0.5) * 22;
+          y += rand() * 24;
+          g.lineTo(x, y);
+        }
+        g.stroke();
+      }
+    },
+    { repeat: [1, 1] },
+  );
+}
+
+// The Himalaya, 150 km north, as Janakpur sees it on a clear autumn morning:
+// a pale snow line floating above the haze (alpha mask, white = snow).
+function himalayaTexture() {
+  const rand = rng(8848);
+  return canvasTex(
+    2048,
+    256,
+    (g, w, h) => {
+      g.clearRect(0, 0, w, h);
+      const peaks = Array.from({ length: 26 }, () => ({ x: rand() * w, hh: 0.35 + rand() * 0.6, ww: 40 + rand() * 120 }));
+      const top = (x) => {
+        let y = 0.18 + 0.06 * Math.sin(x * 0.004) + 0.04 * Math.sin(x * 0.013 + 1);
+        for (const p of peaks) {
+          const dd = Math.abs(x - p.x) / p.ww;
+          if (dd < 1) y = Math.max(y, p.hh * (1 - dd) ** 1.3);
+        }
+        y += (Math.abs(Math.sin(x * 0.09)) - 0.5) * 0.025;
+        return h - 10 - y * (h - 30);
+      };
+      const grad = g.createLinearGradient(0, 30, 0, h);
+      grad.addColorStop(0, 'rgba(255,255,255,1)');
+      grad.addColorStop(0.55, 'rgba(255,255,255,0.75)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = grad;
+      g.beginPath();
+      g.moveTo(0, h);
+      for (let x = 0; x <= w; x += 4) g.lineTo(x, top(x));
+      g.lineTo(w, h);
+      g.closePath();
+      g.fill();
+    },
+    { srgb: false },
+  );
+}
+
+// A Dashain kite (changa): a diamond with a cross spar and a bold two-colour
+// pattern. Four designs side by side; each kite picks one by UV offset.
+const KITE_DESIGNS = [
+  ['#e2312f', '#f6c445'],
+  ['#1f6fd1', '#f4f1ea'],
+  ['#2f8a3e', '#f2a31b'],
+  ['#b0278a', '#f4f1ea'],
+];
+function kiteTexture() {
+  return canvasTex(512, 128, (g) => {
+    g.clearRect(0, 0, 512, 128);
+    KITE_DESIGNS.forEach(([a, b], i) => {
+      const cx = i * 128 + 64;
+      const diamond = () => {
+        g.beginPath();
+        g.moveTo(cx, 6);
+        g.lineTo(cx + 54, 60);
+        g.lineTo(cx, 122);
+        g.lineTo(cx - 54, 60);
+        g.closePath();
+      };
+      diamond();
+      g.fillStyle = a;
+      g.fill();
+      g.save();
+      diamond();
+      g.clip();
+      g.fillStyle = b;
+      if (i % 2) g.fillRect(cx - 60, 6, 60, 56);
+      else g.fillRect(cx - 60, 60, 120, 14);
+      g.fillRect(cx, 60, 60, 66);
+      g.restore();
+      g.strokeStyle = 'rgba(40,24,10,0.55)';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(cx, 6);
+      g.lineTo(cx, 122);
+      g.moveTo(cx - 54, 60);
+      g.quadraticCurveTo(cx, 40, cx + 54, 60);
+      g.stroke();
+    });
+  });
 }
 
 // Runway designators: "27" in the left half, "09" in the right half.
@@ -342,7 +517,7 @@ function buildPath() {
 
 // ---- scene ------------------------------------------------------------------
 
-export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather, mobile = false, onContextLost } = {}) {
+export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather, mobile = false, kites = false, onContextLost } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
   if (!renderer.getContext()) throw new Error('No WebGL');
   const dprCap = mobile ? 1.5 : 2;
@@ -350,6 +525,10 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
+  // Real sun shadows from the aircraft on desktop; phones keep the soft blob.
+  const realShadows = !mobile;
+  renderer.shadowMap.enabled = realShadows;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const lost = (e) => {
     e.preventDefault();
@@ -390,6 +569,34 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
   sunLight.intensity = clamp01((sunEl + 2) / 6) * lerp(1.1, 2.8, clamp01(sunEl / 30)) * (1 - 0.65 * overcast);
   sunLight.position.set(sunDir.x, Math.max(0.08, sunDir.y), sunDir.z).multiplyScalar(100);
   scene.add(sunLight);
+  scene.add(sunLight.target);
+  if (realShadows) {
+    sunLight.castShadow = sunLight.intensity > 0.15;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    const sc = sunLight.shadow.camera;
+    sc.left = sc.bottom = -45;
+    sc.right = sc.top = 45;
+    sc.near = 1;
+    sc.far = 400;
+    sunLight.shadow.bias = -0.0004;
+    sunLight.shadow.normalBias = 0.6;
+    sunLight.shadow.radius = 3;
+  }
+
+  // Image-based light for the paint: the same sky, prefiltered, so the
+  // aircraft reflects blue above, warm haze along its flanks and the dark
+  // fields under its belly instead of reading as flat white.
+  const env = createSkyEnvironment(renderer, { size: 64 });
+  env.update({
+    top: srgb(sky.top),
+    horizon: srgb(mix(sky.horizon, [236, 214, 178], 0.25 * day)),
+    ground: srgb(mix([118, 116, 96], [10, 14, 20], night)),
+    sunDir,
+    sunColor: srgb(mix([255, 168, 98], [255, 246, 228], clamp01(sunEl / 25))),
+    sun: clamp01((sunEl + 2) / 6) * (1 - 0.7 * overcast),
+  });
+  scene.environment = env.texture;
+  scene.environmentIntensity = lerp(0.18, 1, day);
   // moonlight at night, soft and blue
   const moon = new THREE.DirectionalLight(hexC('#9fb4ff'), night * (0.25 + 0.55 * (world?.moon?.illumination ?? 0.5)));
   moon.position.set(-40, 80, 30);
@@ -409,6 +616,8 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
         uSunColor: { value: srgb(mix([255, 150, 80], [255, 240, 210], clamp01(sunEl / 20))) },
         uSunVis: { value: clamp01((sunEl + 3) / 6) * (1 - 0.8 * overcast) },
         uStars: { value: night * (1 - overcast) },
+        uHaze: { value: srgb(mix(sky.horizon, [236, 214, 178], 0.35 * day)) },
+        uHazeAmt: { value: 0.35 + (season?.scene?.haze ?? 0.1) * 0.8 },
       },
       vertexShader: /* glsl */ `
         varying vec3 vDir;
@@ -419,7 +628,8 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
         }`,
       fragmentShader: /* glsl */ `
         uniform vec3 uTop, uMid, uHorizon, uSunDir, uSunColor;
-        uniform float uSunVis, uStars;
+        uniform vec3 uHaze;
+        uniform float uSunVis, uStars, uHazeAmt;
         varying vec3 vDir;
         float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453); }
         void main() {
@@ -429,6 +639,11 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
           col = mix(col, uTop, smoothstep(0.2, 0.85, h));
           float s = max(dot(d, uSunDir), 0.0);
           col += uSunColor * (pow(s, 900.0) * 4.0 + pow(s, 14.0) * 0.32 + pow(s, 3.0) * 0.06) * uSunVis;
+          // Terai haze: a warm, sunlit band of dust and moisture that sits on
+          // the flat horizon and glows toward the sun.
+          float band = exp(-max(h, 0.0) * 14.0);
+          col = mix(col, uHaze, band * uHazeAmt);
+          col += uSunColor * band * pow(s, 2.0) * 0.22 * uSunVis;
           vec3 cell = floor(d * 420.0);
           float st = step(0.9982, hash(cell)) * smoothstep(0.05, 0.3, h) * uStars;
           col += vec3(st * (0.6 + 0.4 * hash(cell + 3.1)));
@@ -446,7 +661,30 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
   // ---- ground: fields, the distant tree line and a hint of Janakpur ---------
   const fieldsTex = keep(fieldsTexture(seasonId));
   const ground = new THREE.Mesh(keep(new THREE.PlaneGeometry(14000, 14000).rotateX(-Math.PI / 2)), keep(new THREE.MeshLambertMaterial({ map: fieldsTex })));
+  ground.receiveShadow = realShadows;
   scene.add(ground);
+
+  // The Himalaya on the northern horizon: only on clear days, as in life.
+  const clearAir = kind === 'fog' || wet ? 0 : clamp01(1 - overcast * 1.6) * (1 - (season?.scene?.haze ?? 0.1));
+  if (clearAir > 0.05 && day > 0.05) {
+    const snowTex = keep(himalayaTexture());
+    const snowMat = keep(
+      new THREE.MeshBasicMaterial({
+        color: srgb(mix(mix(sky.horizon, [255, 255, 255], 0.55), [255, 196, 150], clamp01(1 - sunEl / 14) * 0.5)),
+        alphaMap: snowTex,
+        transparent: true,
+        opacity: 0.55 * clearAir * day,
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false,
+      }),
+    );
+    // a 120 degree arc of a 4.6 km cylinder, centred on north (-Z)
+    const arc = new THREE.Mesh(keep(new THREE.CylinderGeometry(4600, 4600, 340, 48, 1, true, Math.PI - Math.PI / 3, (Math.PI * 2) / 3)), snowMat);
+    arc.position.y = 150;
+    arc.renderOrder = -5;
+    scene.add(arc);
+  }
 
   const treeTex = keep(treelineTexture());
   const ringMat = keep(new THREE.MeshBasicMaterial({ color: srgb(mix([40, 62, 38], sky.horizon, 0.25 + night * 0.4)), alphaMap: treeTex, transparent: true, alphaTest: 0.4, side: THREE.BackSide, depthWrite: false }));
@@ -462,13 +700,23 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
   scene.add(temple);
 
   // ---- paved surfaces (one draw call, vertex coloured) ----------------------
-  const grassC = hexC(seasonId === 'shishir' || seasonId === 'grishma' ? '#8f9150' : '#6e9446');
+  const grassC = hexC(seasonId === 'shishir' || seasonId === 'grishma' ? '#8f9150' : '#6f8c4a');
   const asphalt = hexC('#3a3d42');
   const rubber = hexC('#2a2c30');
   const concrete = hexC('#a7a59e');
+  // airport strip and infield: mown grass
+  const grassTex = keep(grassTexture(`#${grassC.getHexString(THREE.SRGBColorSpace)}`));
+  const infield = new THREE.Mesh(keep(new THREE.PlaneGeometry(1600, 260).rotateX(-Math.PI / 2).translate(0, Y.grass, -30)), keep(new THREE.MeshLambertMaterial({ map: grassTex, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 })));
+  infield.receiveShadow = realShadows;
+  scene.add(infield);
+  // the runway: textured asphalt, the grain running along its length
+  const asphaltTex = keep(asphaltTexture());
+  asphaltTex.repeat.set(1, 22);
+  const runwayGeo = keep(new THREE.PlaneGeometry(HALF_W * 2, HALF_LEN * 2).rotateX(-Math.PI / 2).rotateY(Math.PI / 2).translate(0, Y.paved, 0));
+  const runway = new THREE.Mesh(runwayGeo, keep(new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: wet ? 0.35 : 0.92, metalness: 0, envMapIntensity: wet ? 0.9 : 0.25, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })));
+  runway.receiveShadow = realShadows;
+  scene.add(runway);
   const surfaces = [
-    flatRect(0, -30, 1600, 260, Y.grass, grassC), // airport strip and infield
-    flatRect(0, 0, HALF_LEN * 2, HALF_W * 2, Y.paved, asphalt),
     flatRect(575, -32.5, 15, 35, Y.paved, asphalt), // connector taxiway
     flatRect(585, -72, 120, 44, Y.paved, concrete), // apron
     flatRect(640 - 260, -6, 140, 18, Y.rubber, rubber), // rubber deposits (touchdown zone of 09 arrivals)
@@ -478,7 +726,9 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
   const surfMat = keep(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
   const surfGeo = keep(mergeGeometries(surfaces));
   surfaces.forEach((g) => g.dispose());
-  scene.add(new THREE.Mesh(surfGeo, surfMat));
+  const surfMesh = new THREE.Mesh(surfGeo, surfMat);
+  surfMesh.receiveShadow = realShadows;
+  scene.add(surfMesh);
 
   // ---- runway and taxiway paint (one instanced draw call) -------------------
   const marks = [];
@@ -518,7 +768,7 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
     [-45.6, -46.4].forEach((z) => rect(568.5 + i * 3, z, 1.5, 0.3, yellow));
   }
   const markGeo = keep(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
-  const markMat = keep(new THREE.MeshLambertMaterial({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+  const markMat = keep(new THREE.MeshLambertMaterial({ color: 0xe6e4dc, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
   const markMesh = new THREE.InstancedMesh(markGeo, markMat, marks.length);
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -529,6 +779,7 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
     markMesh.setMatrixAt(i, m4);
     markMesh.setColorAt(i, mk.c);
   });
+  markMesh.receiveShadow = realShadows;
   scene.add(markMesh);
 
   // Designators "27" (east end, read by a pilot heading 270) and "09".
@@ -614,12 +865,12 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
 
   // ---- trees and mango groves (one instanced draw call) ---------------------
   const trunk = tint(new THREE.CylinderGeometry(0.3, 0.45, 3.2, 5).translate(0, 1.6, 0), hexC('#5a4a3a'));
-  const crown = tint(new THREE.IcosahedronGeometry(1, 1).scale(3.6, 3, 3.6).translate(0, 5.4, 0), hexC('#ffffff'));
+  const crown = tint(new THREE.IcosahedronGeometry(1, 2).scale(3.6, 3, 3.6).translate(0, 5.4, 0), hexC('#ffffff'));
   const flat = (g) => (g.index ? g.toNonIndexed() : g);
   const treeGeo = keep(mergeGeometries([flat(trunk), flat(crown)]));
   trunk.dispose();
   crown.dispose();
-  const treeMat = keep(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+  const treeMat = keep(new THREE.MeshLambertMaterial({ vertexColors: true }));
   const rand = rng(1910);
   const spots = [];
   const blocked = (x, z) => (Math.abs(x) < 820 && z > -190 && z < 95) || Math.hypot(x - 300, z - 52) < 40;
@@ -639,7 +890,8 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
   for (let i = 0; i < (mobile ? 70 : 120); i++) tryAdd(-900 + rand() * 1900, 110 + rand() * 40, 0.8 + rand() * 0.8, false);
   for (let i = 0; i < (mobile ? 50 : 90); i++) tryAdd(-900 + rand() * 1900, -210 - rand() * 60, 0.8 + rand() * 0.8, false);
   for (let i = 0; i < (mobile ? 40 : 80); i++) tryAdd((rand() - 0.5) * 3600, (rand() - 0.5) * 3000, 0.7 + rand() * 0.9, false);
-  const foliage = (season?.scene?.foliage || ['#2f8a3e', '#4fae4a']).map(hexC);
+  // Terai trees stay green most of the year; the season only tints them.
+  const foliage = ['#2f6b2c', '#3d7a33', '#4a8a3a', ...(season?.scene?.foliage || [])].map(hexC);
   const mangoC = hexC('#2f5a2a');
   const nightDim = 1 - night * 0.2;
   const trees = new THREE.InstancedMesh(treeGeo, treeMat, spots.length);
@@ -651,6 +903,7 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
     tColor.copy(sp.mango ? mangoC : foliage[i % foliage.length]).lerp(mangoC, sp.mango ? 0.2 : 0.55).multiplyScalar(nightDim * (0.85 + rand() * 0.3));
     trees.setColorAt(i, tColor);
   });
+  trees.castShadow = false;
   scene.add(trees);
 
   // ---- airfield lighting (one draw call of glow points) ----------------------
@@ -738,6 +991,83 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
     scene.add(rain.mesh);
   }
 
+  // ---- Dashain kites over the fields (only while Dashain is on) -------------
+  // Each kite is a quad tethered by a long sagging string to a rooftop or a
+  // field bund. They bob and yaw in the live wind; strings are one draw call.
+  let kiteRig = null;
+  if (kites && day > 0.15) {
+    const kr = rng(2083);
+    const count = mobile ? 14 : 26;
+    const kiteTex = keep(kiteTexture());
+    const kiteGeo = keep(new THREE.PlaneGeometry(1, 1.15));
+    const kiteMat = keep(new THREE.MeshLambertMaterial({ map: kiteTex, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide }));
+    // per-instance design via a uv offset attribute
+    const offs = new Float32Array(count);
+    const list = [];
+    for (let i = 0; i < count; i++) {
+      // clusters north and south of the airfield, plus a few high over the
+      // threshold where the climb-out camera looks up
+      const band = i % 3;
+      const x = band === 0 ? 380 + kr() * 520 : -400 + kr() * 1200;
+      const z = band === 0 ? 125 + kr() * 160 : band === 1 ? -220 - kr() * 260 : -480 - kr() * 420;
+      const anchor = new THREE.Vector3(x + (kr() - 0.5) * 40, 4, z + (kr() - 0.5) * 40);
+      const hgt = band === 0 ? 28 + kr() * 50 : 50 + kr() * 110;
+      // drawn a little larger than life so they read at this distance
+      list.push({ anchor, base: new THREE.Vector3(anchor.x - 20 - kr() * 30, hgt, anchor.z + (kr() - 0.5) * 30), size: 3.6 + kr() * 2.4, ph: kr() * 6.28, f: 0.6 + kr() * 0.7 });
+      offs[i] = Math.floor(kr() * KITE_DESIGNS.length) / KITE_DESIGNS.length;
+    }
+    kiteGeo.setAttribute('kiteU', new THREE.InstancedBufferAttribute(offs, 1));
+    kiteMat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float kiteU;')
+        .replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv = vec2(vMapUv.x * 0.25 + kiteU, vMapUv.y);');
+    };
+    const mesh = new THREE.InstancedMesh(kiteGeo, kiteMat, count);
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    const SEG = 10;
+    const strPos = new Float32Array(count * SEG * 2 * 3);
+    const strGeo = keep(new THREE.BufferGeometry());
+    strGeo.setAttribute('position', new THREE.BufferAttribute(strPos, 3));
+    const strMat = keep(new THREE.LineBasicMaterial({ color: hexC('#f2ead8'), transparent: true, opacity: 0.4 }));
+    const strings = new THREE.LineSegments(strGeo, strMat);
+    strings.frustumCulled = false;
+    scene.add(strings);
+    kiteRig = { mesh, list, strPos, strGeo, SEG, gust: 0.4 + clamp01((weather?.wind ?? 8) / 25) };
+  }
+  const kPos = new THREE.Vector3();
+  const kQ = new THREE.Quaternion();
+  const kE = new THREE.Euler();
+  const kS = new THREE.Vector3();
+  const kM = new THREE.Matrix4();
+  function flyKites(t) {
+    if (!kiteRig) return;
+    const { mesh, list, strPos, strGeo, SEG, gust } = kiteRig;
+    list.forEach((k, i) => {
+      const w = t * k.f + k.ph;
+      kPos.set(k.base.x + Math.sin(w * 0.7) * 6 * gust, k.base.y + Math.sin(w * 1.3) * 3 * gust, k.base.z + Math.cos(w * 0.9) * 5 * gust);
+      // face back down the string toward the flyer, with a lively yaw and roll
+      kE.set(-0.35 + Math.sin(w * 1.7) * 0.12, Math.atan2(k.anchor.x - kPos.x, k.anchor.z - kPos.z) + Math.sin(w * 2.1) * 0.35 * gust, Math.sin(w * 1.1) * 0.4 * gust, 'YXZ');
+      kQ.setFromEuler(kE);
+      kS.setScalar(k.size);
+      kM.compose(kPos, kQ, kS);
+      mesh.setMatrixAt(i, kM);
+      // the string: a sagging curve from the flyer to the kite
+      for (let j = 0; j < SEG; j++) {
+        for (let e = 0; e < 2; e++) {
+          const u = (j + e) / SEG;
+          const o = (i * SEG + j) * 6 + e * 3;
+          const sag = Math.sin(u * Math.PI) * (k.base.y * 0.12);
+          strPos[o] = lerp(k.anchor.x, kPos.x, u);
+          strPos[o + 1] = lerp(k.anchor.y, kPos.y, u * u * 0.6 + u * 0.4) - sag * 0.4;
+          strPos[o + 2] = lerp(k.anchor.z, kPos.z, u);
+        }
+      }
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    strGeo.attributes.position.needsUpdate = true;
+  }
+
   // ---- the aircraft ----------------------------------------------------------
   const plane = createAirliner({ accent });
   plane.group.scale.setScalar(PLANE_SCALE);
@@ -748,7 +1078,8 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
   plane.group.traverse((o) => {
     if (o.isSprite) sprites.push(o);
   });
-  const shadowMat = keep(new THREE.MeshBasicMaterial({ map: keep(blobTexture()), transparent: true, depthWrite: false, opacity: 0.85 * (0.35 + 0.65 * day), polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+  const blobGain = realShadows && sunLight.castShadow ? 0.4 : 0.85;
+  const shadowMat = keep(new THREE.MeshBasicMaterial({ map: keep(blobTexture()), transparent: true, depthWrite: false, opacity: blobGain * (0.35 + 0.65 * day), polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
   const shadow = new THREE.Mesh(keep(new THREE.PlaneGeometry(34, 30).rotateX(-Math.PI / 2)), shadowMat);
   scene.add(shadow);
 
@@ -787,7 +1118,13 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
     shadow.position.set(p.x + 0.6, Y.shadow, p.z);
     shadow.rotation.y = p.yaw;
     shadow.visible = p.alt < 60;
-    shadowMat.opacity = 0.85 * (0.35 + 0.65 * day) * (1 - clamp01(p.alt / 60));
+    shadowMat.opacity = blobGain * (0.35 + 0.65 * day) * (1 - clamp01(p.alt / 60));
+    // the sun's shadow camera rides along with the aircraft
+    if (sunLight.castShadow) {
+      sunLight.target.position.set(p.x, 0, p.z);
+      sunLight.position.set(p.x + sunDir.x * 200, Math.max(0.12, sunDir.y) * 200, p.z + sunDir.z * 200);
+    }
+    flyKites(t);
     shadow.scale.setScalar(1 + p.alt / 50);
 
     // windsock flutter
@@ -868,14 +1205,33 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
     camera.updateProjectionMatrix();
   }
 
+  // Live numbers for the overlay. The scene is time-compressed, so ground
+  // speed is scaled to put rotation at a believable 150 knots.
+  const KT = 150 / Math.max(1, path.sample(T.liftoff).v);
+  function telemetry(t) {
+    const p = path.sample(t);
+    const hdg = ((Math.atan2(Math.cos(p.yaw), Math.sin(p.yaw)) * 180) / Math.PI + 360) % 360;
+    return { kt: Math.round(p.v * KT), ft: Math.max(0, Math.round(p.alt * 3.281)), hdg: Math.round(hdg) % 360 || 360, gear: p.gear };
+  }
+  // The cloud deck of the handoff is painted in the colours of this sky.
+  const cloudTint = () => {
+    const base = mix(sky.horizon, sky.mid, 0.35);
+    const puff = mix(sky.horizon, [255, 255, 255], 0.5 * day);
+    return { base: `rgb(${base.map(Math.round).join(',')})`, puff: `rgba(${puff.map(Math.round).join(',')},${(0.45 + 0.35 * day).toFixed(2)})` };
+  };
+
   return {
     frame,
     resize,
+    telemetry,
+    cloudTint,
     renderer,
     info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
     dispose() {
       canvas.removeEventListener('webglcontextlost', lost);
       plane.dispose();
+      env.dispose();
+      scene.environment = null;
       scene.traverse((o) => {
         if (o.isInstancedMesh) o.dispose();
       });

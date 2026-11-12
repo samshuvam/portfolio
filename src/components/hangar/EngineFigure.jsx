@@ -5,7 +5,7 @@ import { localDigits, useLang, useT } from '../../i18n';
 import { getState, useStore } from '../../lib/store';
 import { useWorld } from '../../lib/world';
 import { useWeather } from '../../lib/weather';
-import { gsap, reducedMotion } from '../../lib/motion';
+import { gsap, ScrollTrigger, reducedMotion } from '../../lib/motion';
 import { noteJoke, toast } from '../../lib/eggs';
 import './engine.css';
 
@@ -310,6 +310,11 @@ export default function EngineFigure() {
           );
           visIO.observe(stageEl);
           document.addEventListener('visibilitychange', onVisibility);
+          // Reduced motion: no start-up sequence, the static cutaway is the figure.
+          if (reduced) {
+            scene.start();
+            setCut(DEFAULT_CUT);
+          }
           setStatus('ready');
         })
         .catch(() => !cancelled && setStatus('failed'));
@@ -348,6 +353,20 @@ export default function EngineFigure() {
   useEffect(() => sceneRef.current?.setHover(hover), [hover, status]);
   useEffect(() => sceneRef.current?.setSelected(pinned), [pinned, status]);
   useEffect(() => sceneRef.current?.setFestive(festive), [festive, status]);
+  // Wide layouts keep the info card at the lower left: shift the drawing right.
+  useEffect(() => sceneRef.current?.setShift(compact ? 0 : 0.1), [compact, status]);
+
+  // Scroll: the engine turns a little on its turntable as the page passes it.
+  useEffect(() => {
+    if (status !== 'ready' || reduced) return undefined;
+    const st = ScrollTrigger.create({
+      trigger: stageRef.current,
+      start: 'top bottom',
+      end: 'bottom top',
+      onUpdate: (self) => sceneRef.current?.setScroll(self.progress),
+    });
+    return () => st.kill();
+  }, [status, reduced]);
 
   // Sound off in the store: fade out now.
   useEffect(() => {

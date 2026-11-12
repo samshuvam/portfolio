@@ -422,3 +422,99 @@
     flex-direction: column;
   }
 }
+
+
+/* ==========================================================================
+   3D Floating Hardware Product Stage (Reel 00:07-00:08 KNOB & 00:11-00:12)
+   ========================================================================== */
+
+.hw-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 0.75rem 0.85rem;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background:
+    radial-gradient(18rem 12rem at 50% 45%, color-mix(in oklab, var(--accent) 14%, transparent), transparent 70%),
+    color-mix(in oklab, var(--bg-2) 65%, var(--surface));
+}
+
+.hw-stage-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.hw-counter {
+  font: 600 0.7rem/1 var(--font-mono);
+  letter-spacing: 0.1em;
+  color: var(--accent-fg);
+}
+
+.hw-nav {
+  display: inline-flex;
+  gap: 0.3rem;
+}
+
+.hw-nav-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  transition:
+    border-color 0.25s,
+    background-color 0.25s,
+    color 0.25s;
+}
+
+.hw-nav-btn:hover,
+.hw-nav-btn.is-on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.phone--knob .phone-stack {
+  width: 128px;
+  height: 128px;
+  margin-top: 52px;
+}
+
+.phone--knob .phone-layer {
+  border-radius: 50%;
+}
+
+.phone--fcu .phone-stack {
+  width: 132px;
+  height: 132px;
+  margin-top: 50px;
+}
+
+.phone--fcu .phone-layer {
+  border-radius: 22px;
+}
+
+.hw-stage-foot {
+  display: grid;
+  gap: 0.15rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.hw-name {
+  font: 700 0.78rem/1.2 var(--font-mono);
+  letter-spacing: 0.08em;
+  color: var(--ink);
+}
+
+.hw-spec {
+  font-size: 0.75rem;
+  color: var(--ink-3);
+}

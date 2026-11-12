@@ -825,3 +825,62 @@
     animation: none;
   }
 }
+
+/* Ability line between the strip and the moves */
+.tc-ability {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 1.6cqw;
+  margin-top: 1.8cqw;
+  padding: 1.2cqw 1.8cqw;
+  border-radius: 1.2cqw;
+  background: linear-gradient(90deg, rgb(210 70 43 / 0.12), rgb(210 70 43 / 0.02));
+}
+.tc-ability-tag {
+  padding: 0.3cqw 1.4cqw;
+  border-radius: 0.8cqw;
+  font: 800 2.2cqw / 1.2 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fff;
+  background: var(--tc-vermilion);
+}
+.tc-ability strong {
+  font: 750 3.5cqw / 1.1 var(--font-display);
+  color: var(--tc-vermilion);
+}
+.tc-ability small {
+  grid-column: 1 / -1;
+  margin-top: 0.5cqw;
+  font: 500 2.4cqw / 1.3 var(--font-sans);
+  color: #3d4b42;
+}
+
+/* Reel 00:06-00:07 Liquid Metaball X-Ray Blueprint Lens */
+.tc-xray {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: #07131e;
+  clip-path: circle(var(--xray-r, 0%) at var(--mx, 50%) var(--my, 50%));
+  transition: clip-path 0.38s var(--ease-mdx-snappy);
+}
+
+.tc-xray-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 32%;
+  filter: grayscale(1) contrast(1.6) brightness(0.9) sepia(1) hue-rotate(135deg) saturate(3.2);
+  opacity: 0.72;
+}
+
+.tc-xray-hud {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  mix-blend-mode: screen;
+}

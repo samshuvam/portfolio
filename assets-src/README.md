@@ -13,3 +13,11 @@ Build inputs that should not ship with the site live here instead of in
 The derived cabin model stays under the GPL. Its licence ships as
 `public/models/LICENSE-cabin-GPL.txt` and the corresponding source is this
 folder in the public repository.
+
+## Retired imagery
+
+`imagery/window.webp` and `imagery/seat-cabin.webp` are earlier generated
+illustrations that no page references any more (the window seat now uses
+`public/imagery/window-v2.webp` and the licensed 3D cabin). They are kept
+here for provenance; their prompts remain in `public/imagery/prompts.json`
+and `docs/autonomous-flight-and-window-review.md`.

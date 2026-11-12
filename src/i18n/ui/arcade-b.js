@@ -84,8 +84,10 @@ export default {
     rrOverTitle: 'Rover out of service',
     rrOverBody: 'You covered {d} and delivered {n} parcels before the road won.',
 
-    kfTitle: 'Kite Fight',
+    kfTitle: 'Changa Chet',
     kfKicker: 'Changa chet, Dashain skies',
+    kfSeasonBadge: 'In season: Dashain',
+    kfSeasonBonus: 'Kites are up over every rooftop, so you get a bonus kite: four lives instead of three.',
     kfIntro: 'Dashain afternoons over Kathmandu mean one thing: kites. Cross your string with a rival and out-tug them to cut it. Keep clear of the rooftops and watch for gusts.',
     kfKeySteer: 'Steer',
     kfSteerHow: 'Drag on the sky, or use the arrow keys.',
@@ -235,6 +237,8 @@ export default {
 
     kfTitle: 'चङ्गा चेट',
     kfKicker: 'दशैंको आकाश',
+    kfSeasonBadge: 'सिजनमा: दशैं',
+    kfSeasonBonus: 'हरेक छानामाथि चङ्गा उडिरहेछन्, त्यसैले एउटा बोनस चङ्गा: तीनको सट्टा चारवटा ज्यान।',
     kfIntro: 'काठमाडौंमा दशैंको दिउँसो भनेकै चङ्गा। आफ्नो धागो प्रतिद्वन्द्वीको धागोसँग जुधाउनुहोस् र तानेर काट्नुहोस्। छानाबाट टाढा बस्नुहोस् र हावाको झोक्काबाट होसियार।',
     kfKeySteer: 'चलाउनु',
     kfSteerHow: 'आकाशमा ड्र्याग गर्नुहोस्, वा एरो की चलाउनुहोस्।',
@@ -384,6 +388,8 @@ export default {
 
     kfTitle: 'चङ्गा चेट',
     kfKicker: 'दशैंक अकास',
+    kfSeasonBadge: 'सीजन मे: दशैं',
+    kfSeasonBonus: 'सभ छत पर गुड्डी उड़ि रहल अछि, तेँ एक टा बोनस गुड्डी: तीनक बदला चारि टा जान।',
     kfIntro: 'काठमाडौं मे दशैंक दुपहरियाक मतलब गुड्डी। अपन ताग केँ विरोधीक ताग सँ भिड़ाउ आ खींचि क काटि दियौ। छत सँ दूर रहू आ हवाक झोंका सँ सावधान रहू।',
     kfKeySteer: 'चलाउ',
     kfSteerHow: 'अकास पर ड्रैग करू, वा एरो की चलाउ।',

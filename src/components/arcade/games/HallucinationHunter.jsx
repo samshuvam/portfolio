@@ -8,6 +8,7 @@ import { claimKey, gameOverJoke, isButtonActivation, isCoarse, shuffle, useLates
 import { Overlay, PadButton, Pips, Stat } from './a-ui';
 import { FACTS, factText } from './a-facts';
 import './a-games.css';
+import { burst, centerIn, floatText, shake } from './juice';
 
 // Hallucination Hunter: an overconfident AI fires claims. Swipe right (or
 // press Right) for True, left (or Left) for Hallucinated, before the clock
@@ -34,7 +35,7 @@ function buildDeck() {
 
 const newSim = () => ({ deck: buildDeck(), idx: 0, score: 0, lives: LIVES, streak: 0, best: 0, answered: 0, left: 0, max: 1, revealT: 0, revealing: false, over: false });
 
-export default function HallucinationHunter({ active = true, onScore }) {
+export default function HallucinationHunter({ active = true, onScore, onOver }) {
   const t = useT(dict);
   const lang = useLang();
   const [phase, setPhase] = useState('start');
@@ -52,6 +53,7 @@ export default function HallucinationHunter({ active = true, onScore }) {
   const reduce = useRef(reducedMotion());
   const langRef = useLatest(lang);
   const scoreRef = useLatest(onScore);
+  const overRef = useLatest(onOver);
 
   const pushHud = () => {
     const s = sim.current;
@@ -82,6 +84,7 @@ export default function HallucinationHunter({ active = true, onScore }) {
     if (won) sound.success();
     else sound.stamp();
     scoreRef.current?.(s.score);
+    overRef.current?.(s.score);
   };
 
   const start = () => {
@@ -121,11 +124,15 @@ export default function HallucinationHunter({ active = true, onScore }) {
       s.score += pts;
       if (s.streak % 5 === 0) sound.success();
       else sound.click();
+      const at = centerIn(rootRef.current, cardRef.current);
+      burst(rootRef.current, at.x, at.y, { count: 10 + Math.min(10, s.streak * 2), colors: ['var(--accent)', '#ffd25e', '#7fd1a8'], shape: 'star' });
+      floatText(rootRef.current, at.x, at.y - 20, `+${localDigits(pts, langRef.current)}`, s.streak >= 5 ? 'gold' : 'good');
     } else {
       s.streak = 0;
       s.lives -= 1;
       if (kind === 'timeout') sound.flap();
       else sound.stamp();
+      shake(cardRef.current, 7);
     }
     s.revealing = true;
     s.revealT = 2.4 + factText(fact, langRef.current).why.length * 0.035;

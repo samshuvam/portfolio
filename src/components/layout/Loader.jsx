@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { gsap, reducedMotion } from '../../lib/motion';
 import { setState } from '../../lib/store';
+import { useT } from '../../i18n';
+import chrome from '../../i18n/ui/chrome';
 import './loader.css';
 
 // Janaki Mandir in single-line Mithila style: domes, chhatris, the gate.
@@ -27,6 +29,7 @@ const TEMPLE = [
 ];
 
 export default function Loader() {
+  const t = useT(chrome);
   const [done, setDone] = useState(false);
   const root = useRef(null);
   const barRef = useRef(null);
@@ -92,7 +95,7 @@ export default function Loader() {
 
   if (done) return null;
   return (
-    <div ref={root} className="loader" role="status" aria-live="polite" aria-label="Loading">
+    <div ref={root} className="loader" role="status" aria-live="polite" aria-label={t('loader.label')}>
       <div className="loader-inner">
         <svg className="loader-temple" viewBox="0 0 400 200" aria-hidden="true">
           {TEMPLE.map((d, i) => (
@@ -102,12 +105,12 @@ export default function Loader() {
         <p className="loader-word font-tirhuta" aria-hidden="true">
           {'\u{11496}\u{114A2}\u{1148F}\u{114A3}\u{114B3}\u{114A9}'}
         </p>
-        <p className="loader-word loader-line">Boarding SUV-1478, Janakpur to everywhere</p>
+        <p className="loader-word loader-line">{t('loader.line')}</p>
         <div className="loader-bar" aria-hidden="true">
           <span ref={barRef} />
         </div>
         <p className="loader-pct t-mono">
-          <span>Boarding</span>
+          <span>{t('loader.boarding')}</span>
           <span ref={pctRef}>0%</span>
         </p>
       </div>

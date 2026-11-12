@@ -6,6 +6,8 @@ import { sound } from '../../../lib/sound';
 import { useWeather } from '../../../lib/weather';
 import { alpha, claim, clamp, font, isButtonKey, mixColor, pickJoke, rand, rr, seeded, useBest, useGameLoop, usePalette, useReduced, useStage } from './b-kit';
 import { Hud, Pad, Panel, Pips } from './b-ui';
+import { shake } from './juice';
+import { sfx } from '../sfx';
 
 // Kite Fight (Changa Chet): a Dashain kite fight over Kathmandu rooftops.
 // Steer by dragging or with the arrow keys. When your string crosses a
@@ -74,13 +76,13 @@ function crossing(a, b) {
   return null;
 }
 
-function newSim(seed) {
+function newSim(seed, lives = LIVES) {
   return {
     seed,
     bs: skyline(seed),
     t: 0,
     kite: { x: 0, y: 0, vx: 0, vy: 0, state: 'fly', k: 0, tail: [] },
-    lives: LIVES,
+    lives,
     score: 0,
     cuts: 0,
     combo: 0,
@@ -97,7 +99,7 @@ function newSim(seed) {
 
 const level = (s) => 1 + Math.floor(s.cuts / 3);
 
-export default function KiteFight({ active = true, onScore }) {
+export default function KiteFight({ active = true, onScore, onOver, festive = null }) {
   const t = useT(dict);
   const lang = useLang();
   const pal = usePalette();
@@ -107,7 +109,9 @@ export default function KiteFight({ active = true, onScore }) {
   const rootRef = useRef(null);
   const sim = useRef(newSim(7));
   const [phase, setPhase] = useState('start');
-  const [hud, setHud] = useState({ score: 0, cuts: 0, lives: LIVES, level: 1 });
+  // In season (Dashain), every flyer starts with a bonus kite.
+  const lives0 = LIVES + (festive ? 1 : 0);
+  const [hud, setHud] = useState({ score: 0, cuts: 0, lives: lives0, level: 1 });
   const [result, setResult] = useState(null);
   const [live, setLive] = useState('');
   const [best, submitBest] = useBest('kite-fight');
@@ -143,13 +147,13 @@ export default function KiteFight({ active = true, onScore }) {
   };
 
   const start = () => {
-    const s = newSim(Math.floor(rand(1, 1e6)));
+    const s = newSim(Math.floor(rand(1, 1e6)), lives0);
     sim.current = s;
     resetKite(s);
     keys.current.clear();
     drag.current = null;
     setResult(null);
-    setHud({ score: 0, cuts: 0, lives: LIVES, level: 1 });
+    setHud({ score: 0, cuts: 0, lives: lives0, level: 1 });
     setPhase('play');
     sound.click();
     rootRef.current?.focus({ preventScroll: true });
@@ -210,7 +214,9 @@ export default function KiteFight({ active = true, onScore }) {
     const final = Math.round(s.score);
     const isNew = submitBest(final);
     onScore?.(final);
-    sound.bowl(0.8);
+    onOver?.(final);
+    if (isNew && final > 0) sfx.fanfare();
+    else sound.bowl(0.8);
     setResult({ score: final, cuts: s.cuts, isNew, joke: pickJoke(['nepal'], lang) });
     setHud((hh) => ({ ...hh, score: final, lives: 0 }));
     setPhase('over');
@@ -228,6 +234,7 @@ export default function KiteFight({ active = true, onScore }) {
       r.cross = null;
     }
     sound.stamp();
+    shake(wrapRef.current, 7);
     const text = why === 'roof' ? tRef.current('kfSnag') : tRef.current('kfLost');
     s.shout = { text, t: 0, tone: 'warn' };
     setLive(text);
@@ -731,7 +738,7 @@ export default function KiteFight({ active = true, onScore }) {
         items={[
           { id: 's', label: t('score'), value: hud.score, tone: 'accent' },
           { id: 'c', label: t('kfCuts'), value: hud.cuts },
-          { id: 'l', label: t('kfKites'), value: <Pips total={LIVES} left={hud.lives} label={t('kfKites')} /> },
+          { id: 'l', label: t('kfKites'), value: <Pips total={lives0} left={hud.lives} label={t('kfKites')} /> },
           { id: 'v', label: t('level'), value: hud.level },
           { id: 'w', label: t('kfWind'), value: windLabel },
         ]}
@@ -740,6 +747,12 @@ export default function KiteFight({ active = true, onScore }) {
         <canvas ref={canvasRef} role="img" aria-label={t('kfCanvas')} />
         {phase === 'start' && (
           <Panel kicker={t('kfKicker')} title={t('kfTitle')} primary={{ label: t('start'), onClick: start }}>
+            {festive && (
+              <p className="bx-festive">
+                <b>{t('kfSeasonBadge')}</b>
+                <span>{t('kfSeasonBonus')}</span>
+              </p>
+            )}
             <p>{t('kfIntro')}</p>
             <ul className="bx-keys">
               <li>

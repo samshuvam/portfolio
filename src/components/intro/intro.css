@@ -23,13 +23,13 @@
 .intro-canvas.is-ready {
   opacity: 1;
 }
-.intro-handoff-mist{position:absolute;inset:-25%;opacity:0;pointer-events:none;background:radial-gradient(ellipse at 28% 55%,#e0ebe9ee 0%,#d2e0dfbb 12%,transparent 40%),radial-gradient(ellipse at 70% 40%,#e5eeecd9 0%,#dce6e499 18%,transparent 48%);filter:blur(24px);mix-blend-mode:screen}.intro.is-handoff .intro-strip,.intro.is-handoff .intro-radio,.intro.is-handoff .intro-scrim,.intro.is-handoff .intro-skip{transition:opacity .45s;opacity:0}.intro.is-handoff{pointer-events:none}
 
 .intro-scrim {
   position: absolute;
   inset: 0;
   pointer-events: none;
   background:
+    radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(6, 8, 14, 0.38) 100%),
     linear-gradient(180deg, rgba(8, 10, 18, 0.55) 0%, rgba(8, 10, 18, 0) 26%),
     linear-gradient(0deg, rgba(8, 10, 18, 0.62) 0%, rgba(8, 10, 18, 0) 34%);
 }
@@ -80,7 +80,7 @@ html[data-lang='mai'] .intro-meta {
   left: max(16px, env(safe-area-inset-left));
   right: 16px;
   bottom: calc(max(16px, env(safe-area-inset-bottom)) + 34px);
-  max-width: 36rem;
+  max-width: min(36rem, calc(100% - 26rem));
   display: grid;
   gap: 0.3rem;
   opacity: 0;
@@ -132,6 +132,101 @@ html[data-lang='mai'] .intro-meta {
 }
 .intro-radio-sub:empty {
   display: none;
+}
+
+/* ---- instruments: ground speed, altitude, heading, gear --------------- */
+.intro-dial {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 34px);
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  gap: 0;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 14px;
+  background: rgba(8, 12, 20, 0.36);
+  backdrop-filter: blur(10px) saturate(1.2);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.intro-dial p {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+  column-gap: 0.3rem;
+  padding: 0.55rem 0.9rem 0.6rem;
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+}
+.intro-dial p:first-child {
+  border-left: 0;
+}
+.intro-dial span {
+  grid-column: 1 / -1;
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  opacity: 0.7;
+}
+.intro-dial b {
+  min-width: 3ch;
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: right;
+}
+.intro-dial small {
+  font-size: 0.66rem;
+  opacity: 0.7;
+}
+.intro-dial-gear {
+  grid-template-columns: repeat(3, auto) !important;
+  justify-content: start;
+  column-gap: 0.32rem !important;
+}
+.intro-dial-gear i {
+  width: 10px;
+  height: 10px;
+  margin-top: 0.4rem;
+  border-radius: 3px;
+  background: #3ddc84;
+  box-shadow: 0 0 10px rgba(61, 220, 132, 0.7);
+  transition:
+    background 0.2s,
+    box-shadow 0.2s;
+}
+.intro-dial[data-gear='moving'] .intro-dial-gear i {
+  background: #ff4d4d;
+  box-shadow: 0 0 10px rgba(255, 77, 77, 0.7);
+}
+.intro-dial[data-gear='up'] .intro-dial-gear i {
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: none;
+}
+html[data-lang='ne'] .intro-dial-gear span,
+html[data-lang='mai'] .intro-dial-gear span {
+  letter-spacing: 0.02em;
+  font-size: 0.7rem;
+}
+@media (max-width: 767px) {
+  .intro-dial {
+    position: static;
+    justify-self: start;
+    margin-top: 0.5rem;
+  }
+  .intro-dial p {
+    padding: 0.45rem 0.65rem 0.5rem;
+  }
+  .intro-dial b {
+    font-size: 1.05rem;
+  }
+}
+
+@media (max-width: 767px) {
+  .intro-radio {
+    max-width: none;
+  }
 }
 
 /* ---- skip --------------------------------------------------------------- */
@@ -246,7 +341,30 @@ html[data-lang='mai'] .intro-calm-mark {
   }
 }
 
-/* The departing aircraft opens a cloud corridor onto the live hero. */
-.intro-wake{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;z-index:3}.intro.is-handoff{background:transparent!important}.intro.is-handoff .intro-wake{opacity:1}.intro.is-handoff .intro-handoff-mist{display:none}.intro.is-handoff .intro-canvas{transition:none}
-
-.intro.is-handoff :is(.intro-strip,.intro-radio,.intro-scrim,.intro-skip){visibility:hidden}
+/* ---- handoff: the departing aircraft opens a cloud corridor ----------- */
+.intro-wake {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+}
+.intro.is-handoff {
+  pointer-events: none;
+  background: transparent !important;
+}
+.intro.is-handoff .intro-canvas {
+  transition: none;
+}
+.intro.is-handoff :is(.intro-strip, .intro-radio, .intro-scrim, .intro-skip, .intro-load, .intro-dial) {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.35s ease,
+    visibility 0s linear 0.35s;
+}
+html[data-lang='en'] .intro-dial-gear span {
+  text-transform: uppercase;
+}

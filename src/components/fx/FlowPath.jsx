@@ -8,13 +8,8 @@ import { phaseFor } from '../layout/flightPhases';
 import './flow-motion.css';
 
 // The continuous route line that runs behind every section, the waypoint
-// beacons above each section head, and the page-wide reveal system.
-//
-// Route: an S-curve through every chapter of #main, drawn up to the middle
-// of the viewport. A small beacon rides its tip and each waypoint gets a
-// diamond that fills once passed. Layout is measured on resize and when
-// sections mount (lazy sections replace their placeholders), scroll only
-// reads a precomputed lookup table.
+// beacons above each section head, the MDX directional button hover engine,
+// and the page-wide reveal system.
 
 const SAMPLES = 480;
 const HOST = '.sec-head, .about-copy, .fin-head, [data-beacon-host]';
@@ -153,7 +148,7 @@ export default function FlowPath() {
       timer = 0;
       const next = waypoints.slice(1).flatMap((w) => {
         const section = document.getElementById(w.id);
-        if (!section || section.classList.contains('lazy-slot')) return [];
+        if (!section || section.closest('.lazy-slot')) return [];
         const head = section.querySelector(HOST);
         return [{ id: w.id, host: head || section, edge: !head }];
       });
@@ -172,6 +167,7 @@ export default function FlowPath() {
   }, [lang]);
 
   useReveals(lang);
+  useDirectionalHover();
 
   return (
     <>
@@ -218,6 +214,42 @@ export default function FlowPath() {
   );
 }
 
+// ---- MDX directional liquid circle hover engine -------------------------
+// Mirrors https://mdx.so/projects buttons-directional.OBbhjFaY.js:
+// On pointerenter and pointerleave of any .btn or [data-btn-hover], calculates
+// exact cursor entry/exit coordinates and dynamic circle diameter so the radial
+// fill expands from the entry cursor and collapses into the exit cursor.
+
+function useDirectionalHover() {
+  useEffect(() => {
+    if (reducedMotion()) return undefined;
+    const SELECTOR = '.btn, [data-btn-hover]';
+
+    const updateCircleCoords = (e) => {
+      const btn = e.target?.closest?.(SELECTOR);
+      if (!btn) return;
+      if (e.relatedTarget && btn.contains(e.relatedTarget)) return;
+      const rect = btn.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const xPct = ((e.clientX - rect.left) / rect.width) * 100;
+      const yPct = ((e.clientY - rect.top) / rect.height) * 100;
+      const centerX = rect.left + rect.width / 2;
+      const offsetFromCenter = ((e.clientX - centerX) / (rect.width / 2)) * 50;
+      const widthPct = 115 + Math.abs(offsetFromCenter) * 2;
+      btn.style.setProperty('--circle-x', `${xPct.toFixed(1)}%`);
+      btn.style.setProperty('--circle-y', `${yPct.toFixed(1)}%`);
+      btn.style.setProperty('--circle-w', `${widthPct.toFixed(1)}%`);
+    };
+
+    document.addEventListener('pointerover', updateCircleCoords, { passive: true });
+    document.addEventListener('pointerout', updateCircleCoords, { passive: true });
+    return () => {
+      document.removeEventListener('pointerover', updateCircleCoords);
+      document.removeEventListener('pointerout', updateCircleCoords);
+    };
+  }, []);
+}
+
 // ---- reveals ------------------------------------------------------------
 
 const HEADINGS = 'h2, .t-display, .t-title';
@@ -232,7 +264,14 @@ const SURFACES = [
   '.janaki-fact',
   '.tirhuta-card',
   '.sketchbook',
+  '.paper-folio',
+  '.log-telemetry-strip',
+  '.atlas-shell',
+  '.arrival-boarding',
+  '.airport-controls',
+  '.airport-fleet-dock',
   '[data-reveal]',
+  '[data-portal-reveal]',
 ].join(', ');
 const SKIP = '.hero, [role="dialog"], .journey-cards, [data-motion-own], .lazy-slot';
 
@@ -251,7 +290,7 @@ function useReveals(lang) {
       const timer = window.setTimeout(() => {
         timers.delete(timer);
         el.classList.add('reveal-done');
-      }, 900 + delay);
+      }, 1150 + delay);
       timers.add(timer);
     };
 
@@ -263,7 +302,7 @@ function useReveals(lang) {
           io.unobserve(target);
           // Elements that were skipped past (above the viewport) appear at once.
           if (!isIntersecting) target.classList.remove('reveal-pending');
-          else reveal(target, Math.min(order++, 4) * 70);
+          else reveal(target, Math.min(order++, 5) * 65);
         });
       },
       { rootMargin: '0px 0px -6% 0px', threshold: 0 },
@@ -281,7 +320,7 @@ function useReveals(lang) {
         io.observe(el);
       };
       main.querySelectorAll(HEADINGS).forEach((el) => mark(el, 'motion-heading'));
-      main.querySelectorAll(SURFACES).forEach((el) => mark(el, null));
+      main.querySelectorAll(SURFACES).forEach((el) => mark(el, el.hasAttribute('data-portal-reveal') ? 'motion-portal' : null));
       main.querySelectorAll('[data-beacon]').forEach((el) => mark(el, null));
     };
     const schedule = () => {
@@ -297,7 +336,7 @@ function useReveals(lang) {
       mutation.disconnect();
       io.disconnect();
       main.querySelectorAll('[data-rv]').forEach((el) => {
-        el.classList.remove('motion-heading', 'reveal-pending', 'reveal-in', 'reveal-done');
+        el.classList.remove('motion-heading', 'motion-portal', 'reveal-pending', 'reveal-in', 'reveal-done');
         el.style.removeProperty('--reveal-delay');
         delete el.dataset.rv;
       });

@@ -7,6 +7,7 @@ import { reducedMotion } from '../../../lib/motion';
 import { claimKey, gameOverJoke, isButtonActivation, isCoarse, pick, shuffle, sizeCanvas, useLatest, useLoop, usePalette } from './a-kit';
 import { Overlay, PadButton, Pips, Stat } from './a-ui';
 import './a-games.css';
+import { shake } from './juice';
 
 // Token Tetris: evidence chunks of different token sizes fall into a tiny
 // context window (8 x 15 squares, 64 tokens each). A full row becomes a
@@ -61,7 +62,7 @@ function collides(s, p, dx = 0, dy = 0, cells = p.cells) {
   return false;
 }
 
-export default function TokenTetris({ active = true, onScore }) {
+export default function TokenTetris({ active = true, onScore, onOver }) {
   const t = useT(dict);
   const lang = useLang();
   const [phase, setPhase] = useState('start');
@@ -84,6 +85,7 @@ export default function TokenTetris({ active = true, onScore }) {
   const tRef = useLatest(t);
   const langRef = useLatest(lang);
   const scoreRef = useLatest(onScore);
+  const overRef = useLatest(onOver);
   const canPlay = useLatest(active && phase === 'play');
 
   const flash = (text, tone = 'default') => {
@@ -124,6 +126,7 @@ export default function TokenTetris({ active = true, onScore }) {
     setPhase('over');
     sound.stamp();
     scoreRef.current?.(s.score);
+    overRef.current?.(s.score);
   };
 
   const spawn = (s) => {
@@ -276,6 +279,7 @@ export default function TokenTetris({ active = true, onScore }) {
     } else {
       s.score = Math.max(0, s.score - 30);
       sound.stamp();
+      shake(mainRef.current, 5);
       flash(tRef.current('tt.rejectedReal', { n: localDigits(30, langRef.current) }), 'bad');
     }
     spawn(s);

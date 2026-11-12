@@ -180,6 +180,8 @@
   top: 5.5rem;
   grid-column: span 5;
   isolation: isolate;
+  /* A thrown slab may swing over the bio column; it should pass in front. */
+  z-index: 2;
 }
 .ab-card-col::before {
   content: '';
@@ -754,6 +756,10 @@
   }
 }
 @media (max-width: 899px) {
+  /* Twelve columns with wide gaps would overflow a phone: stack instead. */
+  .ab-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .ab-card-col,
   .about-copy {
     grid-column: 1 / -1;
@@ -821,5 +827,311 @@
   }
   .ab-stats.is-in :is(.ab-fig-grow, .ab-fig-ring, .ab-fig-paper) {
     animation: none;
+  }
+}
+
+/* ==========================================================================
+   Reel 00:00-00:05 Kinetic Chat Dialogue Hook + MDX Orbiting Capability Cloud
+   ========================================================================== */
+
+.ab-reel-strip {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 1.35rem;
+  margin: 0 0 clamp(2.5rem, 5vw, 4rem);
+}
+
+.ab-reel-chat,
+.ab-mdx-orbit {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  border: 1px solid var(--line-strong);
+  background:
+    radial-gradient(28rem 16rem at 10% 0%, color-mix(in oklab, var(--accent) 12%, transparent), transparent 72%),
+    color-mix(in oklab, var(--surface) 92%, transparent);
+  box-shadow: var(--shadow);
+  padding: 1.25rem 1.35rem;
+}
+
+.ab-reel-chat {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.ab-reel-chat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.7rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.ab-reel-chat-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font: 600 0.68rem/1 var(--font-mono);
+  letter-spacing: 0.1em;
+  color: var(--ink-2);
+}
+
+.ab-reel-chat-status i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #2fa36b;
+  box-shadow: 0 0 0 4px rgb(47 163 107 / 0.2);
+}
+
+.ab-reel-chat-tag {
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--accent) 14%, transparent);
+  color: var(--accent-fg);
+  font: 600 0.64rem/1 var(--font-mono);
+  letter-spacing: 0.1em;
+}
+
+.ab-reel-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  min-height: 8.4rem;
+  justify-content: center;
+}
+
+.ab-msg {
+  max-width: 88%;
+  padding: 0.7rem 0.95rem;
+  border-radius: 16px;
+  animation: ab-msg-pop 0.48s var(--ease-spring) both;
+}
+
+.ab-msg-in {
+  align-self: flex-start;
+  border-bottom-left-radius: 4px;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+
+.ab-msg-out {
+  align-self: flex-end;
+  border-bottom-right-radius: 4px;
+  background: var(--ink);
+  color: var(--bg);
+  box-shadow: 0 12px 24px -12px rgb(0 0 0 / 0.35);
+}
+
+.ab-msg-sender {
+  display: block;
+  margin-bottom: 0.25rem;
+  font: 600 0.62rem/1 var(--font-mono);
+  letter-spacing: 0.1em;
+  opacity: 0.62;
+}
+
+.ab-msg p {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  font-weight: 500;
+}
+
+.ab-typing-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.35rem 0.2rem;
+}
+
+.ab-typing-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: ab-dot-bounce 0.9s infinite ease-in-out;
+}
+
+.ab-typing-dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.ab-typing-dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes ab-dot-bounce {
+  0%, 80%, 100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  40% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+@keyframes ab-msg-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ab-reel-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.ab-prompt-chip {
+  --btn-hover-bg: var(--accent);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 0.35rem 0.78rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font: 600 0.75rem/1.2 var(--font-sans);
+  transition:
+    color 0.3s var(--ease-mdx-snappy),
+    border-color 0.3s var(--ease-mdx-snappy),
+    background-color 0.3s var(--ease-mdx-snappy);
+}
+
+.ab-prompt-chip:hover,
+.ab-prompt-chip.is-active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* MDX Orbiting Capability Cloud */
+.ab-mdx-orbit {
+  display: grid;
+  place-items: center;
+  min-height: 240px;
+}
+
+.ab-orbit-rings {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.ab-orbit-ring {
+  grid-area: 1 / 1;
+  border-radius: 50%;
+  border: 1px dashed var(--line-strong);
+}
+
+.ab-orbit-ring-1 {
+  width: 150px;
+  height: 150px;
+}
+
+.ab-orbit-ring-2 {
+  width: 240px;
+  height: 240px;
+  opacity: 0.65;
+}
+
+.ab-orbit-core {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 82px;
+  height: 82px;
+  border-radius: 50%;
+  border: 1px solid var(--accent);
+  background: radial-gradient(circle at 30% 30%, color-mix(in oklab, var(--accent) 26%, var(--surface-2)), var(--surface));
+  box-shadow: 0 0 28px -6px color-mix(in oklab, var(--accent) 45%, transparent);
+  text-align: center;
+}
+
+.ab-orbit-call {
+  font: 600 0.58rem/1 var(--font-mono);
+  letter-spacing: 0.1em;
+  color: var(--accent-fg);
+}
+
+.ab-orbit-core b {
+  font: 750 0.68rem/1.1 var(--font-display);
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+
+.ab-orbit-cloud {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.45rem;
+  margin-top: 0.75rem;
+}
+
+.ab-orbit-pill {
+  --btn-hover-bg: var(--accent);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.36rem 0.78rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: color-mix(in oklab, var(--surface-2) 92%, transparent);
+  backdrop-filter: blur(8px);
+  color: var(--ink);
+  font: 600 0.74rem/1.1 var(--font-mono);
+  box-shadow: var(--shadow-sm);
+  animation: ab-pill-float 4.6s ease-in-out infinite alternate;
+  animation-delay: calc(var(--i, 0) * -0.65s);
+  transition:
+    color 0.3s var(--ease-mdx-snappy),
+    border-color 0.3s var(--ease-mdx-snappy),
+    transform 0.35s var(--ease-mdx);
+}
+
+.ab-orbit-pill:hover {
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+
+.ab-orbit-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-fg);
+}
+
+@keyframes ab-pill-float {
+  from {
+    transform: translateY(-3px);
+  }
+  to {
+    transform: translateY(3px);
+  }
+}
+
+@media (max-width: 899px) {
+  .ab-reel-strip {
+    grid-template-columns: 1fr;
   }
 }

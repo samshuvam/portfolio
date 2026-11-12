@@ -292,6 +292,7 @@ export function createHangarScene({
   onTap = () => {},
   onRoll = () => {},
   onLiftoff = () => {},
+  onTurn = () => {},
 }) {
   let renderer;
   try {
@@ -347,6 +348,26 @@ export function createHangarScene({
     uFade: { value: 1 },
   };
   const groundMat = new THREE.ShaderMaterial({ uniforms: groundUniforms, vertexShader: GROUND_VERT, fragmentShader: GROUND_FRAG, transparent: true, depthWrite: false, toneMapped: false });
+  // Silhouette for the drawing mode: the back faces pushed out along their
+  // normals by a constant screen width (the "inverted hull" outline).
+  const outlineMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    uniforms: { uColor: { value: new THREE.Color(0x1d2129) }, uWidth: { value: 0.0022 } },
+    vertexShader: /* glsl */ `
+      uniform float uWidth;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vec3 n = normalize(normalMatrix * normal);
+        mv.xyz += n * uWidth * -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      void main() {
+        gl_FragColor = vec4(uColor, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
   const glowTex = glowTexture();
   const poolMat = new THREE.MeshBasicMaterial({ map: glowTex, color: 0xfff1d0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
 
@@ -556,15 +577,23 @@ export function createHangarScene({
     fans.forEach((f) => list.push(f));
     return list;
   }
+  let shadowBase = 0.2;
   function applyDrawing(on) {
     drawing = on;
+    shadowMat.opacity = shadowBase * (on ? 0.45 : 1);
     for (const mesh of drawables()) {
       if (on) {
         if (!originals.has(mesh)) originals.set(mesh, mesh.material);
         mesh.material = paperMat;
         if (!mesh.userData.edges) {
-          const edges = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 28), inkLine);
+          const edges = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 24), inkLine);
           edges.raycast = () => {};
+          if (mesh.geometry.attributes.normal && !mesh.isInstancedMesh) {
+            const hull = new THREE.Mesh(mesh.geometry, outlineMat);
+            hull.raycast = () => {};
+            hull.userData.sharedGeometry = true;
+            edges.add(hull);
+          }
           mesh.userData.edges = edges;
           mesh.add(edges);
           edgeLines.push(edges);
@@ -636,8 +665,11 @@ export function createHangarScene({
     camera.aspect = width / height;
     const vfov = camera.fov * DEG;
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
-    const R = camera.aspect < 1 ? 2.45 : 2.95;
-    fitDist = R / Math.sin(Math.min(vfov, hfov) / 2);
+    // Fit the turntable's width (compass ring and labels) and the aircraft's
+    // height, whichever needs the camera further back.
+    const halfW = camera.aspect < 1 ? 2.6 : 3.4;
+    const halfH = 1.75;
+    fitDist = Math.max(halfW / Math.tan(hfov / 2), halfH / Math.tan(vfov / 2));
     camera.updateProjectionMatrix();
     if (!running) renderOnce();
   }
@@ -676,6 +708,7 @@ export function createHangarScene({
     colors.deck.copy(cssColor(deckColor, isNight ? '#151a35' : '#ece6d9'));
     colors.accent.copy(cssColor(accent, isNight ? '#a7d7b8' : '#2f6b4f'));
     for (const m of [inkLine, gridMat, gridFaint, tickMat, dimMat]) m.color.copy(colors.ink);
+    outlineMat.uniforms.uColor.value.copy(colors.ink);
     rimMat.color.copy(colors.accent);
     pointerMat.color.copy(colors.accent);
     paperMat.color.copy(colors.paper);
@@ -684,7 +717,8 @@ export function createHangarScene({
     groundUniforms.uTaxi.value.copy(cssColor(taxi, isNight ? '#e8b64a' : '#c48a12'));
     gridMat.opacity = isNight ? 0.2 : 0.16;
     gridFaint.opacity = isNight ? 0.1 : 0.08;
-    shadowMat.opacity = isNight ? 0.42 : 0.2;
+    shadowBase = isNight ? 0.42 : 0.2;
+    shadowMat.opacity = shadowBase * (drawing ? 0.45 : 1);
     if (!running) renderOnce();
   }
 
@@ -733,6 +767,7 @@ export function createHangarScene({
     p.x = e.clientX;
     p.y = e.clientY;
     moved += Math.abs(dx) + Math.abs(dy);
+    if (moved > 24) onTurn();
     const active = isActive();
     if (pointers.size === 2) {
       if (!active) return;
@@ -968,7 +1003,7 @@ export function createHangarScene({
       dist = def.dist * cam.zoom;
       el = idle ? def.el : cam.el;
     } else {
-      tgt.set(0, -0.06 + (vis.h + vis.hop) * 0.62, 0);
+      tgt.set(0, -0.2 + (vis.h + vis.hop) * 0.62, 0);
       dist = fitDist * cam.zoom * (1 + 0.1 * vis.h);
       el = cam.el;
     }
@@ -1075,7 +1110,7 @@ export function createHangarScene({
   const ro = new ResizeObserver(() => resize());
   ro.observe(canvas);
   resize();
-  cam.target.set(0, -0.06, 0);
+  cam.target.set(0, -0.2, 0);
   cam.dist = fitDist;
   cam.elNow = cam.el;
 
@@ -1150,6 +1185,7 @@ export function createHangarScene({
       cam.lastInteract = -1e9;
     },
     turn(deg) {
+      onTurn();
       cam.heading = wrapDeg(cam.heading + deg);
       cam.headingVel = 0;
       cam.lastInteract = performance.now();
@@ -1195,6 +1231,7 @@ export function createHangarScene({
         edges.parent?.remove(edges);
         edges.geometry.dispose();
       }
+      outlineMat.dispose();
       fans.forEach((f) => roller.remove(f));
       fanGeo.dispose();
       fanMat.dispose();

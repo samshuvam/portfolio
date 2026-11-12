@@ -6,6 +6,8 @@ import { sound } from '../../../lib/sound';
 import { useWeather } from '../../../lib/weather';
 import { alpha, claim, clamp, font, isButtonKey, mixColor, pick, pickJoke, rand, rr, useBest, useGameLoop, usePalette, useReduced, useStage } from './b-kit';
 import { Hud, Pad, Panel, Pips } from './b-ui';
+import { shake } from './juice';
+import { sfx } from '../sfx';
 
 // Bus Dash: you are the conductor of a Lalitpur to Kathmandu micro-bus.
 // Passengers wait at each stop with a destination and a little patience.
@@ -73,7 +75,7 @@ const ahead = (s) => {
   return out;
 };
 
-export default function BusDash({ active = true, onScore }) {
+export default function BusDash({ active = true, onScore, onOver }) {
   const t = useT(dict);
   const lang = useLang();
   const pal = usePalette();
@@ -162,6 +164,7 @@ export default function BusDash({ active = true, onScore }) {
     if (wrongOnes.length) {
       s.complaints += 1;
       sound.stamp();
+      shake(wrapRef.current, 5);
       sayKey('wrong', { dest: stopName(wrongOnes[0].dest) }, 'warn', wrongOnes[0]);
     } else if (paid) say(tRef.current('bdPaid', { n: localDigits(n, lang), rs: localDigits(paid, lang) }), 'accent');
     // Reverse at the ends of the route.
@@ -185,6 +188,7 @@ export default function BusDash({ active = true, onScore }) {
     if (left.length && s.seated.length < SEATS) {
       s.complaints += 1;
       sound.stamp();
+      shake(wrapRef.current, 5);
       sayKey('angry', null, 'warn', left[0]);
     } else sound.whoosh(0.6);
     s.earnings += Math.max(0, Math.round(s.dwell)) * 2; // quick-turnaround bonus
@@ -264,7 +268,9 @@ export default function BusDash({ active = true, onScore }) {
     const final = s.earnings;
     const isNew = submitBest(final);
     onScore?.(final);
-    sound.bowl(0.8);
+    onOver?.(final);
+    if (isNew && final > 0) sfx.fanfare();
+    else sound.bowl(0.8);
     setResult({ score: final, served: s.served, stops: Math.max(0, s.stopsDone), isNew, joke: pickJoke(['nepal'], lang) });
     setPhase('over');
   };

@@ -52,8 +52,15 @@
   position: relative;
   z-index: var(--z-content);
   display: grid;
-  place-items: center;
+  place-items: start center;
+  min-height: var(--slot-h, 100vh);
+  padding-top: clamp(6rem, 18vh, 12rem);
   contain: layout paint;
+}
+.lazy-slot-anchor {
+  position: absolute;
+  left: 0;
+  bottom: 25%;
 }
 .lazy-slot-mark {
   display: inline-flex;

@@ -489,3 +489,550 @@
 @media(max-width:700px){.airport-controls{gap:.5rem;padding:.6rem}.airport-controls button{font-size:10px;padding:.55rem .65rem}.airport-controls .airport-explore{flex:1}.airport-view-presets{order:3;width:100%;display:grid;grid-template-columns:repeat(4,1fr);margin:0}.airport-control-help{font-size:10px;min-height:3.6em}.airport-deck-caption{flex-direction:column;align-items:flex-start;gap:.3rem;left:.7rem;right:.7rem;bottom:.7rem}.airport-deck-caption small{font-size:9px}.airport-flight-detail{right:.7rem;bottom:5rem;width:210px}.airport-deck-live button{font-size:9px;min-height:36px}.airport-deck-live{left:.7rem;right:.7rem}.airport-panorama{min-height:460px}.airport-deck-heading{line-height:1.5}}
 @media(prefers-reduced-motion:reduce){.airport-controls button{transition:none}}
 .airport-panorama .fin-loading{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;width:24rem;font:13px/1.6 var(--font-sans);box-shadow:0 16px 50px #0004}
+
+
+/* ---- Flagship SUV-1478 Flight Director Console & ATC Tower Ticker ------- */
+.airport-view-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.airport-view-presets button.is-active-cam {
+  border-color: var(--accent-fg);
+  background: color-mix(in oklab, var(--accent) 22%, var(--bg-2));
+  color: var(--accent-fg);
+  font-weight: 700;
+}
+
+.airport-mood-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.airport-mood-presets button.is-active-mood {
+  border-color: #f4b860;
+  background: color-mix(in oklab, #f4b860 22%, var(--bg-2));
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.airport-director-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  margin-top: 0.5rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.95rem;
+  border: 1px solid var(--line-strong);
+  background: color-mix(in oklab, var(--frost-surface) 92%, transparent);
+  backdrop-filter: blur(14px);
+}
+
+.airport-director-label {
+  font: 600 0.72rem/1.3 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-fg);
+}
+
+.airport-suv-director {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.airport-cmd-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 36px;
+  padding: 0.42rem 0.78rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.65rem;
+  background: var(--bg-2);
+  color: var(--ink);
+  font: 600 10.5px var(--font-mono);
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    border-color 0.2s,
+    transform 0.15s;
+}
+
+.airport-cmd-btn:hover {
+  border-color: var(--accent-fg);
+  background: var(--bg-3);
+  transform: translateY(-1px);
+}
+
+.airport-cmd-btn--land {
+  border-color: color-mix(in oklab, var(--accent) 55%, var(--line-strong));
+  background: color-mix(in oklab, var(--accent) 18%, var(--bg-2));
+  color: var(--accent-fg);
+}
+
+.airport-cmd-btn--takeoff {
+  border-color: rgb(94 234 212 / 0.48);
+  background: color-mix(in oklab, #14b8a6 16%, var(--bg-2));
+}
+
+.airport-atc-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+  padding: 0.55rem 0.9rem;
+  border-radius: 0.85rem;
+  border: 1px solid var(--line-strong);
+  background: color-mix(in oklab, var(--surface-2) 88%, transparent);
+  font: 500 0.73rem/1.35 var(--font-mono);
+  color: var(--ink-2);
+}
+
+.airport-atc-freq {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.55rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--accent) 18%, var(--surface));
+  color: var(--accent-fg);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.airport-atc-msg {
+  color: var(--ink);
+}
+
+.airport-deck-live button.is-flagship-pill {
+  border-color: #ffcf6b;
+  background: rgb(255 207 107 / 0.16);
+  color: #ffe0a2;
+  font-weight: 700;
+}
+
+.airport-deck-live button.is-evtol-pill {
+  border-color: #38bdf8;
+  background: rgb(56 189 248 / 0.15);
+  color: #bae6fd;
+}
+
+/* ---- Interactive FIDS Board Rows --------------------------------------- */
+.fin-board-row-interactive {
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.fin-board-row-interactive:hover td {
+  background-color: rgb(255 207 107 / 0.08);
+}
+
+/* ---- Airbus A350 Primary Flight Display (Cockpit HUD Overlay) ----------- */
+.airport-cockpit-hud {
+  position: absolute;
+  inset: 3.8rem 1.4rem 3.8rem;
+  pointer-events: none;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 0.85rem 1.2rem;
+  border: 1px solid rgb(74 222 128 / 0.38);
+  border-radius: 1.15rem;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 45%, rgb(4 22 18 / 0.42) 100%),
+    linear-gradient(180deg, rgb(16 185 129 / 0.06), transparent 25%, transparent 75%, rgb(16 185 129 / 0.06));
+  box-shadow: inset 0 0 36px rgb(16 185 129 / 0.14);
+  color: #6ee7b7;
+  font-family: var(--font-mono);
+  text-shadow: 0 0 8px rgb(16 185 129 / 0.65);
+}
+
+.cockpit-hud-top,
+.cockpit-hud-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.6rem 1.2rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  padding: 0.35rem 0.65rem;
+  border-radius: 0.5rem;
+  background: rgb(4 24 19 / 0.68);
+  border: 1px solid rgb(74 222 128 / 0.28);
+}
+
+.cockpit-hud-center {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-block: auto;
+}
+
+.cockpit-tape {
+  min-width: 96px;
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.6rem;
+  background: rgb(4 24 19 / 0.72);
+  border: 1px solid rgb(74 222 128 / 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+}
+
+.cockpit-tape--right {
+  text-align: right;
+}
+
+.cockpit-tape small {
+  font-size: 0.6rem;
+  color: #a7f3d0;
+  letter-spacing: 0.1em;
+}
+
+.cockpit-tape strong {
+  font-size: 1.15rem;
+  color: #ecfdf5;
+}
+
+.cockpit-tape span {
+  font-size: 0.66rem;
+  color: #fcd34d;
+}
+
+.cockpit-reticle {
+  width: min(260px, 42vw);
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 0 6px rgb(16 185 129 / 0.55));
+}
+
+.cockpit-reticle line,
+.cockpit-reticle path,
+.cockpit-reticle circle {
+  stroke: #6ee7b7;
+  stroke-width: 1.5;
+  fill: none;
+}
+
+.cockpit-pitch-bar {
+  stroke-dasharray: 6 3;
+  opacity: 0.8;
+}
+
+.cockpit-fpv {
+  stroke: #fcd34d !important;
+  stroke-width: 2 !important;
+}
+
+/* ---- Live VNKT ASR-11 Terminal Radar Scope ------------------------------ */
+.airport-radar {
+  position: absolute;
+  left: 1.2rem;
+  bottom: 4.4rem;
+  width: 168px;
+  padding: 0.55rem 0.65rem 0.65rem;
+  border-radius: 0.95rem;
+  background: rgb(8 24 28 / 0.86);
+  border: 1px solid rgb(52 211 153 / 0.36);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 14px 34px rgb(0 0 0 / 0.5);
+  z-index: 3;
+  font-family: var(--font-mono);
+  color: #a7f3d0;
+}
+
+.airport-radar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 8.5px;
+  letter-spacing: 0.08em;
+  margin-bottom: 0.4rem;
+  color: #6ee7b7;
+}
+
+.airport-radar-screen {
+  position: relative;
+  width: 138px;
+  height: 138px;
+  margin-inline: auto;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, rgb(16 185 129 / 0.14) 0%, rgb(6 28 24 / 0.92) 72%),
+    repeating-radial-gradient(circle at 50% 50%, transparent 0 21px, rgb(52 211 153 / 0.16) 21px 22px);
+  border: 1px solid rgb(52 211 153 / 0.45);
+  overflow: hidden;
+}
+
+.airport-radar-sweep {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, rgb(52 211 153 / 0.36) 0deg, transparent 68deg, transparent 360deg);
+  animation: radar-sweep-spin 4.2s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes radar-sweep-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.airport-radar-ring {
+  position: absolute;
+  inset: 22%;
+  border-radius: 50%;
+  border: 1px dashed rgb(52 211 153 / 0.22);
+  pointer-events: none;
+}
+
+.airport-radar-rwy {
+  position: absolute;
+  left: 34%;
+  right: 34%;
+  top: 49%;
+  height: 3px;
+  background: #fde68a;
+  box-shadow: 0 0 6px #fde68a;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.airport-radar-blip {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #6ee7b7;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font: 700 7.5px/1 var(--font-mono);
+  white-space: nowrap;
+  z-index: 2;
+}
+
+.airport-radar-blip::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 8px #34d399;
+}
+
+.airport-radar-blip.is-suv {
+  color: #fde68a;
+}
+
+.airport-radar-blip.is-suv::before {
+  width: 7px;
+  height: 7px;
+  background: #fbbf24;
+  box-shadow: 0 0 10px #fbbf24;
+}
+
+.airport-radar-blip.is-evtol {
+  color: #7dd3fc;
+}
+
+.airport-radar-blip.is-evtol::before {
+  background: #38bdf8;
+  box-shadow: 0 0 8px #38bdf8;
+}
+
+.airport-radar-blip:hover span {
+  text-decoration: underline;
+}
+
+@media (max-width: 700px) {
+  .airport-radar {
+    width: 124px;
+    left: 0.7rem;
+    bottom: 4.8rem;
+    padding: 0.4rem;
+  }
+  .airport-radar-screen {
+    width: 102px;
+    height: 102px;
+  }
+  .airport-cockpit-hud {
+    inset: 3.4rem 0.65rem 4.2rem;
+    padding: 0.55rem;
+  }
+  .cockpit-tape {
+    min-width: 72px;
+    padding: 0.45rem;
+  }
+  .cockpit-tape strong {
+    font-size: 0.92rem;
+  }
+}
+
+/* ---- Interactive 11-Aircraft Fleet Dock, Continuous Zoom & Fullscreen ---- */
+.airport-panorama {
+  height: min(84svh, 860px);
+  min-height: 520px;
+}
+
+.airport-panorama canvas {
+  cursor: grab;
+}
+
+.airport-panorama canvas:active {
+  cursor: grabbing;
+}
+
+.airport-panorama.is-fullscreen {
+  height: 100vh !important;
+  max-height: none !important;
+  border-radius: 0 !important;
+  border: 0 !important;
+}
+
+.airport-zoom-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.airport-zoom-slider {
+  width: 96px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.airport-fleet-dock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 0.85rem;
+  margin-top: 0.5rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: 0.95rem;
+  border: 1px solid var(--line-strong);
+  background: color-mix(in oklab, var(--frost-surface) 94%, transparent);
+  backdrop-filter: blur(16px);
+}
+
+.airport-fleet-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  flex: 1 1 auto;
+}
+
+.airport-fleet-pill {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 0.34rem 0.62rem;
+  border-radius: 0.65rem;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-2);
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    border-color 0.2s,
+    transform 0.16s;
+}
+
+.airport-fleet-pill:hover:not(:disabled) {
+  border-color: var(--accent-fg);
+  background: var(--bg-3);
+  transform: translateY(-1px);
+}
+
+.airport-fleet-pill.is-selected {
+  border-color: #fbbf24;
+  background: color-mix(in oklab, #fbbf24 18%, var(--bg-2));
+  box-shadow: 0 0 0 1px rgb(251 191 36 / 0.35);
+}
+
+.airport-fleet-pill b {
+  font: 700 10.5px/1.15 var(--font-mono);
+  letter-spacing: 0.04em;
+}
+
+.airport-fleet-pill small {
+  font: 500 8.5px/1.15 var(--font-mono);
+  color: var(--ink-2);
+  margin-top: 2px;
+}
+
+.airport-hover-badge {
+  position: absolute;
+  top: 4.3rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  pointer-events: none;
+  padding: 0.36rem 0.8rem;
+  border-radius: 99px;
+  background: rgb(8 26 32 / 0.88);
+  border: 1px solid #38f2d0;
+  color: #a7f3d0;
+  font: 600 10px/1.2 var(--font-mono);
+  letter-spacing: 0.08em;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.45);
+}
+
+.airport-hover-badge b {
+  color: #fde68a;
+}
+
+.airport-flight-detail {
+  width: 268px;
+}
+
+.airport-detail-model {
+  font: 600 10px/1.3 var(--font-mono);
+  color: #93c5fd;
+  margin-top: 0.2rem;
+}
+
+.airport-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.7rem;
+}
+
+.airport-detail-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.38rem 0.62rem;
+  border-radius: 0.55rem;
+  border: 1px solid rgb(203 220 231 / 0.38);
+  background: rgb(255 255 255 / 0.08);
+  color: #f2f7fd;
+  font: 600 9.5px/1.2 var(--font-mono);
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+}
+
+.airport-detail-btn:hover {
+  border-color: #ffe0a2;
+  background: rgb(255 224 162 / 0.16);
+}
+
+.airport-detail-btn.is-accent {
+  border-color: #38f2d0;
+  background: rgb(56 242 208 / 0.14);
+  color: #a7f3d0;
+}

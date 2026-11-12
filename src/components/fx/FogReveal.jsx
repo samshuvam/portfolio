@@ -611,6 +611,8 @@ export default function FogReveal({ variant = 'smog', children }) {
 
     let trig = null;
     let capTimer = 0;
+    let nudgeTimer = 0;
+    let hardTimer = 0;
     function start() {
       if (S.running || S.phase === 'done') return;
       S.running = true;
@@ -627,6 +629,7 @@ export default function FogReveal({ variant = 'smog', children }) {
       const earned = S.strokes > 24;
       S.phase = 'done';
       clearTimeout(capTimer);
+      clearTimeout(hardTimer);
       release();
       stop();
       trig?.kill();
@@ -694,6 +697,35 @@ export default function FogReveal({ variant = 'smog', children }) {
     };
     document.addEventListener('visibilitychange', onHidden);
 
+    // Safety nets, so content is never trapped under fog. Once the section
+    // has crossed the show line (72% of the viewport, like the trigger):
+    // if nothing has started the show within a moment (stale trigger
+    // positions, a lazy section mounting mid-scroll), start it now or clear;
+    // and whatever happens, the fog is gone one full show later.
+    const seen = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting || S.phase === 'done') return;
+        if (!nudgeTimer) {
+          nudgeTimer = setTimeout(() => {
+            if (S.phase === 'fog' && !S.engaged) engage();
+          }, 650);
+        }
+        if (!hardTimer) hardTimer = setTimeout(finish, (SWEEP + DISSOLVE) * 1000 + 2200);
+      },
+      { rootMargin: '0px 0px -28% 0px' },
+    );
+    seen.observe(wrap);
+    // Keyboard users tabbing into the section, or a link to something inside
+    // it: clear straight away.
+    const onFocus = () => {
+      if (S.phase === 'fog' || S.engaged) quickClear();
+    };
+    const onHash = () => {
+      if (hashInside()) quickClear();
+    };
+    wrap.addEventListener('focusin', onFocus);
+    window.addEventListener('hashchange', onHash);
+
     let sizeRaf = 0;
     const ro = new ResizeObserver(() => {
       cancelAnimationFrame(sizeRaf);
@@ -720,6 +752,11 @@ export default function FogReveal({ variant = 'smog', children }) {
     return () => {
       stop();
       io.disconnect();
+      seen.disconnect();
+      clearTimeout(nudgeTimer);
+      clearTimeout(hardTimer);
+      wrap.removeEventListener('focusin', onFocus);
+      window.removeEventListener('hashchange', onHash);
       ro.disconnect();
       bodyRO.disconnect();
       mo.disconnect();

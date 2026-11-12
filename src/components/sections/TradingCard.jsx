@@ -147,12 +147,40 @@ function Front({ t, lang }) {
             loading="lazy"
             decoding="async"
           />
+          {/* Reel 00:06-00:07 Liquid Metaball X-Ray Blueprint Reveal Lens */}
+          <div className="tc-xray" aria-hidden="true">
+            <img
+              src={portrait.src}
+              alt=""
+              className="tc-xray-img"
+              draggable="false"
+              loading="lazy"
+              decoding="async"
+            />
+            <svg className="tc-xray-hud" viewBox="0 0 240 160" preserveAspectRatio="none">
+              <circle cx="120" cy="64" r="38" fill="none" stroke="#7ee8d2" strokeWidth="1" strokeDasharray="4 3" />
+              <circle cx="120" cy="64" r="54" fill="none" stroke="#7ee8d2" strokeWidth="0.7" opacity="0.55" />
+              <path d="M120 14v18M120 96v18M70 64h18M152 64h18" stroke="#7ee8d2" strokeWidth="1" />
+              <text x="10" y="18" fill="#7ee8d2" fontSize="8.5" fontFamily="var(--font-mono)" fontWeight="700">
+                XRAY // SUV-1478
+              </text>
+              <text x="10" y="148" fill="#ffffff" fontSize="8" fontFamily="var(--font-mono)">
+                BIO-MEM 94.2% · RAG +203%
+              </text>
+            </svg>
+          </div>
           <span className="tc-holo" aria-hidden="true" />
           <span className="tc-sparkle" aria-hidden="true" />
           <span className="tc-art-type">{t('cType')}</span>
         </div>
 
         <p className="tc-strip">{d(t('cNo'))}</p>
+
+        <p className="tc-ability">
+          <span className="tc-ability-tag">{t('abilityTag')}</span>
+          <strong>{t('abilityName')}</strong>
+          <small>{t('abilityText')}</small>
+        </p>
 
         <ul className="tc-moves">
           <li>
@@ -379,10 +407,10 @@ export default function TradingCard() {
 
     const layout = () => {
       const rect = stage.getBoundingClientRect();
-      compact = rect.width < 560 || coarseMq.matches;
+      compact = window.innerWidth < 900 || coarseMq.matches;
       setCoarse(coarseMq.matches);
-      const scale = clamp((rect.width - 32) / BASE.w, 0.72, compact ? 1 : 1.08);
-      const ropeLen = (compact ? 64 : 132) * scale;
+      const scale = clamp((rect.width - 32) / BASE.w, 0.72, compact ? 1 : 1.06);
+      const ropeLen = (compact ? 64 : 118) * scale;
       s.scale = scale;
       s.w = BASE.w * scale;
       s.h = BASE.h * scale;
@@ -397,7 +425,6 @@ export default function TradingCard() {
       pegRef.current?.setAttribute('cx', s.anchor.x);
       pegRef.current?.setAttribute('cy', s.anchor.y);
       pegRef.current?.setAttribute('r', 7 * scale);
-      // Rest pose: rope straight down, slab hanging below it.
       s.pts = Array.from({ length: ROPE_SEGMENTS + 1 }, (_, i) => {
         const y = s.anchor.y + i * s.seg;
         return { x: s.anchor.x, y, px: s.anchor.x, py: y };
@@ -437,7 +464,6 @@ export default function TradingCard() {
         c.y += vy + g * dt * dt;
       }
       for (let it = 0; it < 12; it++) {
-        // Rope segments only resist stretching, so the lanyard can go slack.
         for (let i = 0; i < pts.length - 1; i++) {
           const a = pts[i];
           const b = pts[i + 1];
@@ -456,8 +482,6 @@ export default function TradingCard() {
             b.y -= dy * diff * 0.5;
           }
         }
-        // The slab is a rigid stick from the clip to its centre, much
-        // heavier than the strap (unless it is being held).
         const end = pts[pts.length - 1];
         const dx = c.x - end.x;
         const dy = c.y - end.y;
@@ -496,8 +520,6 @@ export default function TradingCard() {
       const angle = Math.atan2(-(c.x - end.x), c.y - end.y);
       rig.style.transform = `translate3d(${(c.x - s.w / 2).toFixed(2)}px, ${(c.y - s.h / 2).toFixed(2)}px, 0) rotate(${angle.toFixed(4)}rad)`;
 
-      // Tilt: toward the pointer when hovering, plus a little yaw from the
-      // swing and a pitch from page scroll speed (air pushing on the slab).
       const vx = c.x - c.px;
       const vel = scrollState.velocity || 0;
       const scrollPitch = clamp(vel * 0.006, -10, 10);
@@ -512,8 +534,12 @@ export default function TradingCard() {
       tilt.style.setProperty('--hx', `${holoX.toFixed(1)}%`);
       tilt.style.setProperty('--hy', `${holoY.toFixed(1)}%`);
       tilt.style.setProperty('--glare', (0.25 + Math.min(0.55, Math.hypot(s.tilt.x, s.tilt.y) / 30)).toFixed(3));
+      const mxPct = s.hover ? (s.hover.x + 1) * 50 : 50;
+      const myPct = s.hover ? clamp((s.hover.y + 0.55) * 65, 10, 90) : 50;
+      tilt.style.setProperty('--mx', `${mxPct.toFixed(1)}%`);
+      tilt.style.setProperty('--my', `${myPct.toFixed(1)}%`);
+      tilt.style.setProperty('--xray-r', s.hover ? '42%' : '0%');
 
-      // Lanyard: the strap path ends where the clip grips the slab.
       const d = smoothPath(s.pts);
       strapRef.current?.setAttribute('d', d);
       edgeRef.current?.setAttribute('d', d);
@@ -571,7 +597,6 @@ export default function TradingCard() {
       ([entry]) => {
         visible = entry.isIntersecting;
         if (visible && !s.started && !reduce) {
-          // First sight: the slab arrives with a gentle swing.
           s.started = true;
           s.c.px = s.c.x - 7 * s.scale;
         }
@@ -592,7 +617,6 @@ export default function TradingCard() {
     const lenis = getLenis();
     const offScroll = lenis ? lenis.on('scroll', start) : null;
 
-    // Pointer: drag anywhere on the slab, tap to flip.
     const local = (e) => {
       const r = stage.getBoundingClientRect();
       return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -636,10 +660,8 @@ export default function TradingCard() {
       let tx = p.x + dr.ox;
       let ty = p.y + dr.oy;
       const restY = s.anchor.y + s.seg * ROPE_SEGMENTS + s.dc;
-      // Phones: sideways only, a short leash, so the page keeps scrolling.
       if (compact || dr.touch) ty = clamp(ty, restY - 40 * s.scale, restY + 14 * s.scale);
       tx = clamp(tx, s.anchor.x - s.limitX, s.anchor.x + s.limitX);
-      // The leash: the slab centre cannot leave the rope's reach.
       const reach = s.seg * ROPE_SEGMENTS + s.dc;
       const dx = tx - s.anchor.x;
       const dy = ty - s.anchor.y;
@@ -656,7 +678,6 @@ export default function TradingCard() {
       if (!dr || (e && dr.id !== e.pointerId)) return;
       s.drag = null;
       rig.classList.remove('is-grabbed');
-      // Keep the throw, but not an absurd one.
       const c = s.c;
       const vx = clamp(c.x - c.px, -38, 38);
       const vy = clamp(c.y - c.py, -38, 38);
@@ -706,7 +727,6 @@ export default function TradingCard() {
     };
   }, []);
 
-  // A change in the live wind wakes the swing up.
   useEffect(() => {
     wake.current();
   }, [wind]);
@@ -792,8 +812,6 @@ export default function TradingCard() {
             className="tc-hit"
             aria-label={flipped ? t('flipToFront') : t('flipToBack')}
             onClick={(e) => {
-              // Pointer taps are handled by the drag logic; this is the
-              // keyboard and assistive-technology path.
               if (e.detail === 0) flip();
             }}
             onKeyDown={onKeyDown}

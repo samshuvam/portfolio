@@ -207,11 +207,11 @@ export const STAGES = ['suck', 'squeeze', 'bang', 'blow'];
 // Camera framings: target x, azimuth (0 = side on, + = towards the intake),
 // elevation, distance. The figure fits them to the canvas aspect.
 const VIEWS = {
-  overview: { x: 0.25, y: 0.05, az: 0.62, el: 0.3, d: 10.2 },
-  suck: { x: -2.0, y: 0.15, az: 0.95, el: 0.24, d: 6.6 },
-  squeeze: { x: -0.55, y: 0.3, az: 0.36, el: 0.34, d: 4.4 },
-  bang: { x: 0.62, y: 0.3, az: 0.22, el: 0.4, d: 3.6 },
-  blow: { x: 1.9, y: 0.2, az: -0.42, el: 0.3, d: 5.8 },
+  overview: { x: 0.25, y: 0.2, az: 0.62, el: 0.3, d: 12.4 },
+  suck: { x: -1.7, y: 0.2, az: 0.9, el: 0.26, d: 9.2 },
+  squeeze: { x: -0.5, y: 0.3, az: 0.42, el: 0.36, d: 6.8 },
+  bang: { x: 0.55, y: 0.25, az: 0.34, el: 0.46, d: 7 },
+  blow: { x: 1.8, y: 0.2, az: -0.48, el: 0.3, d: 7.6 },
   exploded: { x: 0.2, y: 0.25, az: 0.42, el: 0.36, d: 14.5 },
 };
 
@@ -793,19 +793,23 @@ export function createEngineScene(canvas, { low = false, reduced = false, onFram
   festive.visible = false;
   modules.inlet.add(festive);
   {
-    const n = low ? 120 : 180;
-    const bead = track(new THREE.IcosahedronGeometry(0.05, 1));
-    const flowerMat = new THREE.MeshStandardMaterial({ color: '#fff', roughness: 0.7, flatShading: true });
+    const n = low ? 150 : 220;
+    const bead = track(new THREE.IcosahedronGeometry(0.03, 1));
+    const flowerMat = new THREE.MeshStandardMaterial({ color: '#fff', roughness: 0.7, flatShading: true, transparent: true });
     materials.add(flowerMat);
+    flowerMat.clippingPlanes = cutPlanes;
+    flowerMat.clipIntersection = true;
+    ghostMats.get('inlet')?.push(flowerMat);
     const beads = new THREE.InstancedMesh(bead, flowerMat, n);
     const c = new THREE.Color();
+    // Two strands twisted around each other, lying on the cowl like a mala.
     for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU;
-      const swag = Math.abs(Math.sin(a * 4));
-      const r = 1.79 + 0.02 * Math.sin(i * 2.3);
-      const y = r * Math.cos(a) - 0.1 * swag * (0.6 + 0.4 * Math.max(0, -Math.cos(a)));
-      const z = r * Math.sin(a);
-      tmpM.compose(tmpP.set(-2.86 + 0.02 * Math.sin(i), y, z), tmpQ.setFromAxisAngle(axisX, i * 1.7), tmpS.setScalar(0.85 + 0.3 * ((i * 7) % 5) / 5));
+      const strand = i % 2;
+      const a = (Math.floor(i / 2) / (n / 2)) * TAU + strand * 0.02;
+      const tw = a * 40 + strand * Math.PI;
+      const x = -2.62 + 0.032 * Math.sin(tw);
+      const r = rNacOut(x) + 0.024 + 0.014 * (1 + Math.cos(tw));
+      tmpM.compose(tmpP.set(x, r * Math.cos(a), r * Math.sin(a)), tmpQ.setFromAxisAngle(axisX, i * 1.7), tmpS.setScalar(0.85 + (0.3 * ((i * 7) % 5)) / 5));
       beads.setMatrixAt(i, tmpM);
       beads.setColorAt(i, c.set(i % 3 === 2 ? '#f4c21a' : '#f07f12'));
     }
@@ -991,6 +995,7 @@ export function createEngineScene(canvas, { low = false, reduced = false, onFram
     accent: new THREE.Color('#2f7a52'),
     festive: false,
     reduced,
+    shift: 0,
     size: { w: 1, h: 1 },
   };
   const spools = { lp: 0, ip: 0, hp: 0 };
@@ -998,6 +1003,7 @@ export function createEngineScene(canvas, { low = false, reduced = false, onFram
   const camGoal = { ...VIEWS.overview };
   let userAz = 0;
   let userEl = 0;
+  let scrollAz = 0; // a gentle turntable turn tied to the page scroll
   let velAz = 0;
   let lastInteract = -1e9;
   Object.assign(cam, VIEWS.overview);
@@ -1061,6 +1067,13 @@ export function createEngineScene(canvas, { low = false, reduced = false, onFram
     cam.d = camGoal.d;
   }
 
+  // The figure keeps an info card at the lower left on wide screens, so the
+  // drawing is shifted right and up a little (a lens shift, not a turn).
+  function applyShift() {
+    const { w, h } = state.size;
+    if (state.shift) camera.setViewOffset(w, h, -state.shift * w, state.shift * 0.35 * h, w, h);
+    else camera.clearViewOffset();
+  }
   function placeCamera() {
     const d = fitDistance(cam.d);
     const ce = Math.cos(cam.el);
@@ -1183,9 +1196,9 @@ export function createEngineScene(canvas, { low = false, reduced = false, onFram
     // Combustor: lit above ~12% N1, brighter with throttle, a flash at light-up.
     const lit = smoothstep(n1, 0.1, 0.2);
     const heat = lit * (0.35 + 0.65 * smoothstep(n1, 0.22, 0.98)) + state.flash * 0.9;
-    flameMat.uniforms.uGlow.value = heat * (state.theme === 'night' ? 1.15 : 0.95);
+    flameMat.uniforms.uGlow.value = heat * (state.theme === 'night' ? 1.5 : 1.25);
     flameMat.uniforms.uTime.value = time;
-    glow.intensity = heat * 6;
+    glow.intensity = heat * 9;
     linerMat.emissive.set('#ff6a1f');
     linerMat.emissiveIntensity = heat * 0.55;
     hptMat.emissive.set('#ff5a1a');
@@ -1213,7 +1226,7 @@ export function createEngineScene(canvas, { low = false, reduced = false, onFram
       const sway = idle ? Math.sin(time * 0.16) * 0.1 : 0;
       cam.x = damp(cam.x, camGoal.x, 2.4, dt);
       cam.y = damp(cam.y, camGoal.y, 2.4, dt);
-      cam.az = damp(cam.az, camGoal.az + userAz + sway, 3, dt);
+      cam.az = damp(cam.az, camGoal.az + userAz + scrollAz + sway, 3, dt);
       cam.el = damp(cam.el, clamp(camGoal.el + userEl, -0.35, 1.25), 3, dt);
       cam.d = damp(cam.d, camGoal.d, 2.4, dt);
     } else snapCamera();
@@ -1270,6 +1283,7 @@ export function createEngineScene(canvas, { low = false, reduced = false, onFram
     resize(w, h) {
       state.size = { w: Math.max(1, w), h: Math.max(1, h) };
       camera.aspect = state.size.w / state.size.h;
+      applyShift();
       camera.updateProjectionMatrix();
       renderer.setSize(state.size.w, state.size.h, false);
       kick();
@@ -1333,6 +1347,16 @@ export function createEngineScene(canvas, { low = false, reduced = false, onFram
       } catch {
         /* keep the previous accent */
       }
+      kick();
+    },
+    setScroll(p) {
+      scrollAz = (clamp(p, 0, 1) - 0.5) * -0.5;
+      kick();
+    },
+    setShift(v) {
+      state.shift = clamp(v, -0.3, 0.3);
+      applyShift();
+      camera.updateProjectionMatrix();
       kick();
     },
     setFestive(on) {

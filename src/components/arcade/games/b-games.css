@@ -393,3 +393,25 @@ html[data-lang='mai'] .bx-stat-label {
 .bd-stop[data-police] {
   border-style: dashed;
 }
+
+/* The festival note on a cartridge that is in season (Kite Fight in Dashain). */
+.bx-card .bx-festive {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0 0 0.6rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgb(255 210 94 / 0.22), rgb(240 138 36 / 0.16));
+  border: 1px solid rgb(240 138 36 / 0.45);
+  color: var(--ink);
+  font-size: 0.8rem;
+}
+.bx-festive b {
+  font: 700 0.68rem/1.2 var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: color-mix(in oklab, #c2410c 80%, var(--ink));
+}
+html[data-theme='night'] .bx-festive b {
+  color: #ffd25e;
+}

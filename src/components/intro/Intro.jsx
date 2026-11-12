@@ -26,6 +26,7 @@ const ATC_AT = [0.4, 2.5, 4.3];
 const TYPE_CPS = 44;
 const SCENE_WAIT_MS = 5000; // give up on the cinematic if Three.js is this slow
 const HARD_CAP_MS = 15000; // the page always opens by then
+const WAKE_SECONDS = 3.6; // the cloud corridor handoff into the hero
 
 const devParam = (name) => {
   if (!import.meta.env.DEV) return null;
@@ -87,6 +88,7 @@ export default function Intro() {
   const lineRef = useRef(null);
   const subRef = useRef(null);
   const liveRef = useRef(null);
+  const dialRef = useRef(null);
   const skipRef = useRef(() => {});
   const [bg] = useState(skyGradient);
 
@@ -164,7 +166,6 @@ export default function Intro() {
       clearTimeout(slowTimer);
       clearTimeout(hardTimer);
       if (!skipped) findEgg('takeoff');
-      if(skipped)handoff();else setState({loaded:true,intro:'clearing'});
       const el = root.current;
       if (!el) {
         handoff();
@@ -172,37 +173,76 @@ export default function Intro() {
         setGone(true);
         return;
       }
-      const dur = skipped ? 0.45 : 6;
-      if(!skipped)el.classList.add('is-handoff');
       const remove = () => {
         clearTimeout(removeTimer);
-        planeBus.introSweep=null;
+        planeBus.introSweep = null;
         handoff();
         stop();
         if (alive) setGone(true);
       };
-      if(skipped)tweens.push(gsap.to(el,{autoAlpha:0,duration:dur,onComplete:remove}));
-      else{
-        const wake=createWakeReveal(el.querySelector('.intro-wake'));
-        const state={p:0};wake.draw(0);el.querySelector('.intro-wake').style.opacity='0';
-        tweens.push(gsap.to(state,{p:1,duration:dur,ease:'none',onUpdate:()=>{
-          const p=state.p,clear=Math.max(0,Math.min(1,(p-.25)/.75));wake.draw(clear);
-          if(p<.25)el.querySelector('.intro-wake').style.opacity=String(Math.min(1,p/.12));
-          if(p>=.25&&p<.87){planeBus.introSweep={progress:(p-.25)/.62,y:.58-.15*((p-.25)/.62)};showPlane('intro');}
-          else {planeBus.introSweep=null;hidePlane('intro');}
-        },onComplete:()=>{wake.dispose();remove();}}));
-        tweens.push(gsap.to(el,{autoAlpha:0,duration:.55,delay:dur-.55,ease:'power2.in'}));
+      let dur = 0.45;
+      if (skipped) {
+        handoff();
+        tweens.push(gsap.to(el, { autoAlpha: 0, duration: dur, onComplete: remove }));
+      } else {
+        // The handoff: the camera climbs into the cloud deck, then the
+        // departing aircraft (the page's own plane, drawn by PlaneLayer) tears
+        // a corridor through it onto the live hero. The page is unlocked as
+        // soon as the cloud starts to part, so nobody waits on the effect.
+        dur = WAKE_SECONDS;
+        setState({ loaded: true, intro: 'clearing' });
+        el.classList.add('is-handoff');
+        const wakeCanvas = el.querySelector('.intro-wake');
+        const wake = createWakeReveal(wakeCanvas, scene?.cloudTint?.());
+        const state = { p: 0 };
+        wake.draw(0);
+        wakeCanvas.style.opacity = '0';
+        let unlocked = false;
+        tweens.push(
+          gsap.to(state, {
+            p: 1,
+            duration: dur,
+            ease: 'none',
+            onUpdate: () => {
+              const p = state.p;
+              wake.draw(Math.max(0, Math.min(1, (p - 0.18) / 0.82)));
+              if (p < 0.18) wakeCanvas.style.opacity = String(Math.min(1, p / 0.1));
+              if (!unlocked && p >= 0.3) {
+                unlocked = true;
+                lockScroll(false, 'intro');
+              }
+              if (p >= 0.18 && p < 0.86) {
+                const k = (p - 0.18) / 0.68;
+                planeBus.introSweep = { progress: k, y: 0.58 - 0.15 * k };
+                showPlane('intro');
+              } else {
+                planeBus.introSweep = null;
+                if (p < 0.18) hidePlane('intro');
+                else showPlane('intro');
+              }
+            },
+            onComplete: () => {
+              wake.dispose();
+              remove();
+            },
+          }),
+        );
+        tweens.push(gsap.to(el, { autoAlpha: 0, duration: 0.5, delay: dur - 0.5, ease: 'power2.in' }));
+        if (canvasRef.current) tweens.push(gsap.to(canvasRef.current, { opacity: 0, filter: 'blur(10px)', duration: 0.45, delay: 0.25, ease: 'power1.inOut' }));
       }
       // gsap runs on requestAnimationFrame, which a background tab pauses:
       // make sure the overlay still leaves.
       removeTimer = setTimeout(remove, dur * 1000 + 600);
-      if (canvasRef.current && !skipped) tweens.push(gsap.to(canvasRef.current, { opacity:0, filter:'blur(9px)', duration:.4, delay:.5, ease:'power1.inOut' }));
     };
     skipRef.current = () => finish(true);
 
-    const slowTimer = setTimeout(() => {
-      if (!scene) finish(true);
-    }, SCENE_WAIT_MS);
+    // A held frame (dev ?freeze=) waits for the scene however slow it is.
+    const slowTimer =
+      frozen === null
+        ? setTimeout(() => {
+            if (!scene) finish(true);
+          }, SCENE_WAIT_MS)
+        : 0;
     const hardTimer = frozen === null ? setTimeout(() => finish(true), HARD_CAP_MS) : 0;
 
     const onKey = (e) => {
@@ -241,6 +281,26 @@ export default function Intro() {
       if (n >= line.text.length && subRef.current && !subRef.current.classList.contains('is-on')) subRef.current.classList.add('is-on');
     };
 
+    // The instrument readout: ground speed, altitude and heading, written
+    // straight into the DOM only when a number changes.
+    const dialShown = { kt: -1, ft: -1, hdg: -1, gear: -1 };
+    const updateDial = (tt) => {
+      const d = scene?.telemetry?.(tt);
+      const el = dialRef.current;
+      if (!d || !el) return;
+      for (const key of ['kt', 'ft', 'hdg']) {
+        if (d[key] === dialShown[key]) continue;
+        dialShown[key] = d[key];
+        const out = el.querySelector(`[data-v="${key}"]`);
+        if (out) out.textContent = localDigits(key === 'hdg' ? String(d[key]).padStart(3, '0') : String(d[key]));
+      }
+      const gear = d.gear > 0.98 ? 'down' : d.gear < 0.02 ? 'up' : 'moving';
+      if (gear !== dialShown.gear) {
+        dialShown.gear = gear;
+        el.dataset.gear = gear;
+      }
+    };
+
     const loop = (now) => {
       raf = requestAnimationFrame(loop);
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
@@ -249,6 +309,7 @@ export default function Intro() {
       if (!scene) return;
       scene.frame(time, dt);
       updateRadio(time);
+      updateDial(time);
       if (!finished && frozen === null && time >= scene.timeline.dissolve && fontsReady) finish(false);
     };
 
@@ -265,6 +326,7 @@ export default function Intro() {
             accent,
             world: getWorld(),
             weather: devWeather() ?? getWeather(),
+            kites: getWorld()?.festivals?.active?.mode === 'kites',
             mobile,
             onContextLost: () => finish(true),
           });
@@ -302,7 +364,7 @@ export default function Intro() {
       window.removeEventListener('resize', size);
       tweens.forEach((tw) => tw.kill());
       stop();
-      planeBus.introSweep=null;
+      planeBus.introSweep = null;
       skipRef.current = () => {};
       if (!finished) {
         lockScroll(false, 'intro');
@@ -370,7 +432,7 @@ export default function Intro() {
     <div ref={root} className="intro intro-cinema" style={{ background: bg }} role="region" aria-label={t('region')}>
       <canvas ref={canvasRef} className="intro-canvas" aria-hidden="true" />
       <div className="intro-scrim" aria-hidden="true" />
-      <canvas className="intro-wake" aria-hidden="true"/><div className="intro-handoff-mist" aria-hidden="true" />
+      <canvas className="intro-wake" aria-hidden="true" />
 
       <header className="intro-strip">
         <p className="intro-flight">
@@ -395,6 +457,29 @@ export default function Intro() {
             {t('dest')}: {t('destValue')}
           </span>
         </p>
+        <div className="intro-dial" ref={dialRef} data-gear="down" aria-hidden="true">
+          <p>
+            <span>GS</span>
+            <b data-v="kt">0</b>
+            <small>kt</small>
+          </p>
+          <p>
+            <span>ALT</span>
+            <b data-v="ft">0</b>
+            <small>ft</small>
+          </p>
+          <p>
+            <span>HDG</span>
+            <b data-v="hdg">180</b>
+            <small>°</small>
+          </p>
+          <p className="intro-dial-gear">
+            <span>{t('gear')}</span>
+            <i />
+            <i />
+            <i />
+          </p>
+        </div>
       </header>
 
       <div className="intro-radio" aria-hidden="true">

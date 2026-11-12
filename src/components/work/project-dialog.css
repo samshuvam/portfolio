@@ -1,21 +1,80 @@
+/* Project case study. A centred sheet on wide screens; on phones the
+   shared Dialog turns it into a bottom sheet, and this adds the grip. */
+
+.pd-panel {
+  width: min(1120px, 100%);
+}
 .pd {
+  position: relative;
   padding: clamp(1.25rem, 4vw, 3.25rem);
+  padding-top: clamp(1rem, 2.4vw, 1.6rem);
+}
+.pd-grip {
+  display: none;
+}
+
+.pd-label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.9rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: 600 0.7rem/1.2 var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.pd-label-call {
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+.pd-status {
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--accent-ink) 45%, transparent);
+}
+
+.pd-head {
+  margin-top: 1.4rem;
 }
 .pd-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem 1rem;
+  gap: 0.3rem 0.9rem;
   font: 500 0.78rem/1.3 var(--font-mono);
   color: var(--ink-3);
 }
-.pd-status {
-  color: var(--accent-fg);
+.pd-meta span + span::before {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin: 0 0.9rem 0.15em 0;
+  border-radius: 50%;
+  background: var(--accent);
 }
 .pd-title {
-  margin-top: 1rem;
+  margin-top: 0.8rem;
   max-width: 22ch;
-  font-size: clamp(2rem, 4.4vw, 3.6rem);
+  font-size: clamp(1.9rem, 4.4vw, 3.5rem);
+  line-height: 1.02;
   letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+:root[data-lang='ne'] .pd-title,
+:root[data-lang='mai'] .pd-title {
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+.pd-title:focus {
+  outline: none;
+}
+.pd-title:focus-visible {
+  outline: 2px solid var(--accent-fg);
+  outline-offset: 4px;
+  border-radius: 4px;
 }
 .pd-sub {
   margin-top: 0.8rem;
@@ -27,18 +86,60 @@
   margin-top: 1rem;
   padding: 0.38rem 0.85rem;
   border-radius: 999px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font: 600 0.85rem/1.2 var(--font-sans);
+  background: color-mix(in oklab, var(--accent) 14%, var(--surface));
+  border: 1px solid color-mix(in oklab, var(--accent) 45%, transparent);
+  color: var(--accent-fg);
+  font: 650 0.85rem/1.2 var(--font-sans);
 }
+
+/* The figure plate */
 .pd-visual {
-  margin-top: 2rem;
-  padding: clamp(1rem, 3vw, 2.5rem);
-  border-radius: 22px;
-  background: var(--bg-2);
-  border: 1px solid var(--line);
-  height: clamp(240px, 42vh, 420px);
+  position: relative;
+  margin: 2rem 0 0;
 }
+.pd-visual-art {
+  height: clamp(230px, 42vh, 420px);
+  padding: clamp(2rem, 3vw, 2.6rem) clamp(1rem, 3vw, 2.5rem) clamp(1rem, 3vw, 2rem);
+  border-radius: 22px;
+  border: 1px solid var(--line-strong);
+  background-color: color-mix(in oklab, var(--bg) 70%, var(--surface));
+  background-image:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px),
+    linear-gradient(color-mix(in oklab, var(--line) 30%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--line) 30%, transparent) 1px, transparent 1px);
+  background-size:
+    48px 48px,
+    48px 48px,
+    12px 12px,
+    12px 12px;
+  background-position: center;
+}
+.pd-fig-tag {
+  position: absolute;
+  top: 0.85rem;
+  left: 1.1rem;
+  font: 700 0.68rem/1 var(--font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-fg);
+}
+.pd-visual figcaption {
+  margin-top: 0.6rem;
+  padding: 0 0.25rem;
+  font: 500 0.76rem/1.45 var(--font-mono);
+  color: var(--ink-3);
+}
+.pd-visual figcaption b {
+  margin-right: 0.35rem;
+  color: var(--accent-fg);
+}
+:root[data-lang='ne'] .pd-visual figcaption,
+:root[data-lang='mai'] .pd-visual figcaption {
+  font-family: var(--font-sans);
+}
+
+/* Body */
 .pd-body {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
@@ -46,46 +147,85 @@
   margin-top: 2.5rem;
 }
 .pd-intro {
-  font-size: 1.15rem;
-  line-height: 1.6;
+  font-size: 1.12rem;
+  line-height: 1.65;
+  color: var(--ink);
+}
+.pd-h,
+.pd-case-label {
+  font: 700 0.7rem/1.2 var(--font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-fg);
+}
+.pd-h {
+  margin-top: 2.2rem;
 }
 .pd-points {
   list-style: none;
-  margin: 2rem 0 0;
+  margin: 1rem 0 0;
   padding: 0;
   display: grid;
-  gap: 1.4rem;
+  gap: 0.75rem;
 }
-.pd-points h3 {
-  font-size: 1.15rem;
+.pd-points li {
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr);
+  gap: 0.9rem;
+  padding: 1.1rem 1.2rem;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.pd-point-no {
+  font: 700 1.3rem/1 var(--font-display);
+  letter-spacing: -0.03em;
+  color: var(--accent-fg);
+}
+.pd-points h4 {
+  font: 650 1.08rem/1.3 var(--font-display);
   letter-spacing: -0.02em;
 }
 .pd-points p {
   margin-top: 0.35rem;
+  font-size: 0.95rem;
   color: var(--ink-2);
 }
+
 .pd-case {
-  margin-top: 2.5rem;
+  margin-top: 2rem;
   padding: 1.5rem;
   border-radius: 20px;
   background: color-mix(in oklab, var(--accent) 8%, var(--surface-2));
   border: 1px solid color-mix(in oklab, var(--accent) 30%, transparent);
 }
 .pd-case-q {
+  margin: 0.55rem 0 1.4rem;
   font: 650 1.2rem/1.35 var(--font-display);
   letter-spacing: -0.02em;
 }
 .pd-flow {
+  position: relative;
   list-style: none;
-  margin: 1.25rem 0 0;
+  margin: 0.9rem 0 0;
   padding: 0;
   display: grid;
-  gap: 0.6rem;
+  gap: 0.7rem;
+}
+.pd-flow::before {
+  content: '';
+  position: absolute;
+  left: 0.95rem;
+  top: 0.9rem;
+  bottom: 0.9rem;
+  width: 1px;
+  background: linear-gradient(var(--accent), color-mix(in oklab, var(--accent) 25%, transparent));
 }
 .pd-flow li {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.8rem;
   font-weight: 500;
 }
 .pd-flow span {
@@ -98,26 +238,39 @@
   background: var(--accent);
   color: var(--accent-ink);
   font: 400 1rem/1 var(--font-deva);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent) 8%, var(--surface-2));
+}
+
+.pd-side {
+  align-self: start;
 }
 .pd-metrics {
   display: grid;
-  gap: 1.1rem;
-  margin: 0;
-  padding: 1.25rem;
+  gap: 0;
+  margin: 0.8rem 0 0;
+  padding: 0.4rem 1.25rem;
   border-radius: 20px;
   border: 1px solid var(--line);
   background: var(--surface-2);
 }
+.pd-metrics div {
+  padding: 0.9rem 0;
+}
+.pd-metrics div + div {
+  border-top: 1px dashed var(--line-strong);
+}
 .pd-metrics dt {
-  font: 500 0.7rem/1 var(--font-mono);
+  font: 600 0.68rem/1.25 var(--font-mono);
   text-transform: uppercase;
   letter-spacing: 0.12em;
   color: var(--ink-3);
 }
 .pd-metrics dd {
   margin: 0.4rem 0 0;
-  font: 700 1.5rem/1 var(--font-display);
+  font: 700 1.55rem/1.05 var(--font-display);
   letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
 }
 .pd-block {
   margin-top: 1.5rem;
@@ -136,16 +289,76 @@
   gap: 0.4rem 0.9rem;
   margin-top: 0.7rem;
 }
+
+/* Footer: move between projects */
 .pd-nav {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
   margin-top: 3rem;
   padding-top: 1.5rem;
   border-top: 1px solid var(--line);
 }
+.pd-joke {
+  font-size: 0.86rem;
+  color: var(--ink-3);
+}
+.pd-nav-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.pd-nav-btn {
+  min-height: 44px;
+  max-width: 42%;
+}
+.pd-nav-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pd-count {
+  font-size: 0.8rem;
+  color: var(--ink-3);
+}
+
 @media (max-width: 860px) {
   .pd-body {
     grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 640px) {
+  .pd {
+    padding: 0.6rem 1rem 1.5rem;
+  }
+  .pd-grip {
+    display: block;
+    width: 44px;
+    height: 5px;
+    margin: 0 auto 0.9rem;
+    border-radius: 3px;
+    background: var(--line-strong);
+  }
+  .pd-label {
+    font-size: 0.64rem;
+    margin-right: 3rem;
+  }
+  .pd-visual-art {
+    height: 240px;
+  }
+  .pd-points li {
+    grid-template-columns: 1fr;
+    gap: 0.4rem;
+    padding: 1rem;
+  }
+  .pd-case {
+    padding: 1.1rem;
+  }
+  .pd-nav-row {
+    position: sticky;
+    bottom: 0;
+    margin-inline: -1rem;
+    padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+    background: color-mix(in oklab, var(--surface) 94%, transparent);
+    border-top: 1px solid var(--line);
   }
 }

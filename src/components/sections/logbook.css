@@ -235,3 +235,111 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ---- Pilot HUD Strip, Flight Data Recorder & Interactive Rank Filter ---- */
+.log-hud-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.log-hud-cell {
+  padding: 0.85rem 1.05rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line-strong);
+  background: color-mix(in oklab, var(--surface) 88%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.log-hud-k {
+  font: 600 0.64rem/1 var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.log-hud-v {
+  font: 700 1.02rem/1.2 var(--font-display);
+  color: var(--accent-fg);
+}
+
+.log-row:not(.log-headrow) {
+  cursor: pointer;
+  transition: background-color 0.25s;
+}
+
+.log-row:not(.log-headrow):hover {
+  background: color-mix(in oklab, var(--accent) 5%, var(--surface));
+}
+
+.log-aircraft {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.log-plane-ic {
+  color: var(--accent-fg);
+  flex-shrink: 0;
+}
+
+.log-fdr-box {
+  margin-top: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--accent-fg);
+  background: color-mix(in oklab, var(--accent) 10%, var(--bg-2));
+}
+
+.log-fdr-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font: 700 0.66rem/1 var(--font-mono);
+  letter-spacing: 0.1em;
+  color: var(--accent-fg);
+}
+
+.log-fdr-box p {
+  margin: 0.35rem 0 0;
+  font-size: 0.84rem;
+  color: var(--ink);
+}
+
+.ratings-head-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+
+.ratings-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.ratings-filter-pills .chip.is-active-rank {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.rating-group li {
+  transition: opacity 0.25s, transform 0.25s;
+}
+
+.rating-group li.is-dimmed-skill {
+  opacity: 0.28;
+}
+
+@media (max-width: 760px) {
+  .log-hud-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

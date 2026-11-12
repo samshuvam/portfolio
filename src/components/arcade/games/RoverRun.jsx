@@ -5,6 +5,7 @@ import { localDigits, useLang, useT } from '../../../i18n';
 import { sound } from '../../../lib/sound';
 import { alpha, claim, clamp, font, isButtonKey, mixColor, pickJoke, rand, rr, useBest, useGameLoop, usePalette, useReduced, useStage } from './b-kit';
 import { Hud, Pad, Panel, Pips } from './b-ui';
+import { sfx } from '../sfx';
 
 // Rover Run: Phase I of the autonomous delivery rover, on procedurally
 // generated hill roads. Jump potholes, brake for cows that wander onto the
@@ -71,7 +72,7 @@ const level = (s) => 1 + Math.floor(s.dist / 1600);
 const cruise = (s) => Math.min(280, 135 + s.dist * 0.011);
 const score = (s) => Math.floor(s.dist / 10) + s.bonus;
 
-export default function RoverRun({ active = true, onScore }) {
+export default function RoverRun({ active = true, onScore, onOver }) {
   const t = useT(dict);
   const lang = useLang();
   const pal = usePalette();
@@ -151,7 +152,9 @@ export default function RoverRun({ active = true, onScore }) {
     const final = score(s);
     const isNew = submitBest(final);
     onScore?.(final);
-    sound.bowl(0.8);
+    onOver?.(final);
+    if (isNew && final > 0) sfx.fanfare();
+    else sound.bowl(0.8);
     setResult({ score: final, dist: s.dist, delivered: s.delivered, isNew, joke: pickJoke(['ai', 'nepal'], lang) });
     setHud((h) => ({ ...h, score: final, lives: 0 }));
     setPhase('over');

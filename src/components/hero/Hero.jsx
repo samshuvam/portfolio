@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowDownRightIcon, CommandIcon, MapPinIcon, AirplaneInFlightIcon, SunHorizonIcon } from '@phosphor-icons/react';
+import { CommandIcon, MapPinIcon, AirplaneInFlightIcon, SunHorizonIcon } from '@phosphor-icons/react';
 import SkyCanvas from './SkyCanvas';
 import { Term } from '../ui/Term';
+import { MdxArrow, MdxCharText } from '../ui/MdxButton';
 import { profile } from '../../data/profile';
 import { useWorld, useNow, formatNptClock, daysBetween } from '../../lib/world';
 import { useWeather } from '../../lib/weather';
@@ -212,19 +213,22 @@ export default function Hero() {
             <div className="hero-ctas hero-reveal">
               <Magnetic>
                 <a
-                  className="btn btn-accent"
+                  data-btn-hover=""
+                  className="btn btn-accent mdx-hover-target"
                   href="#work"
                   onClick={(e) => {
                     e.preventDefault();
                     scrollToTarget('#work');
                   }}
                 >
-                  {tc('hero.seeWork')} <ArrowDownRightIcon size={18} weight="bold" aria-hidden="true" />
+                  <MdxCharText text={tc('hero.seeWork')} />
+                  <MdxArrow size={18} />
                 </a>
               </Magnetic>
               <Magnetic>
                 <a
-                  className="btn btn-ghost hero-ghost"
+                  data-btn-hover=""
+                  className="btn btn-ghost hero-ghost mdx-hover-target"
                   href="#hangar"
                   aria-label={t('hangarLabel')}
                   onClick={(e) => {
@@ -232,11 +236,18 @@ export default function Hero() {
                     scrollToTarget('#hangar');
                   }}
                 >
-                  <AirplaneInFlightIcon size={18} aria-hidden="true" /> {t('hangar')}
+                  <AirplaneInFlightIcon size={18} aria-hidden="true" />
+                  <MdxCharText text={t('hangar')} />
                 </a>
               </Magnetic>
-              <button type="button" className="btn btn-ghost hero-ghost hero-ask" onClick={() => setState({ palette: true })}>
-                <CommandIcon size={17} aria-hidden="true" /> {tc('hero.ask')}
+              <button
+                type="button"
+                data-btn-hover=""
+                className="btn btn-ghost hero-ghost hero-ask mdx-hover-target"
+                onClick={() => setState({ palette: true })}
+              >
+                <CommandIcon size={17} aria-hidden="true" />
+                <MdxCharText text={tc('hero.ask')} />
               </button>
             </div>
           </div>

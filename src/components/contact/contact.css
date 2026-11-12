@@ -289,3 +289,37 @@
   }
 }
 .pass-qr{display:flex;flex-direction:column;align-items:center;gap:.4rem;color:var(--accent-fg);font-size:.65rem;text-decoration:none}.pass-qr img{max-width:100%;height:auto;border-radius:.4rem}.pass-qr:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+
+
+/* ---- Interactive Boarding Pass Seat & Topic Picker ---------------------- */
+.pass-seat-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+
+.pass-seat-chip {
+  padding: 0.32rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-2);
+  color: var(--ink-2);
+  font: 600 0.68rem/1.15 var(--font-mono);
+  cursor: pointer;
+  transition:
+    border-color 0.25s,
+    background-color 0.25s,
+    color 0.25s;
+}
+
+.pass-seat-chip:hover {
+  border-color: var(--accent-fg);
+  color: var(--ink);
+}
+
+.pass-seat-chip.is-active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}

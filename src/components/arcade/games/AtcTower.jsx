@@ -7,6 +7,8 @@ import { reducedMotion } from '../../../lib/motion';
 import { claimKey, clamp, gameOverJoke, isButtonActivation, isCoarse, pick, rand, seeded, sizeCanvas, useLatest, useLoop, usePalette } from './a-kit';
 import { Overlay, PadButton, Pips, Stat } from './a-ui';
 import './a-games.css';
+import { shake } from './juice';
+import { sfx } from '../sfx';
 
 // UAM Tower: a top-down Kathmandu valley with five vertiports. eVTOLs fly
 // to their destinations; two on the same layer must never lose separation.
@@ -153,7 +155,7 @@ function predict(s, f) {
   return out;
 }
 
-export default function AtcTower({ active = true, onScore }) {
+export default function AtcTower({ active = true, onScore, onOver }) {
   const t = useT(dict);
   const lang = useLang();
   const [phase, setPhase] = useState('start');
@@ -176,6 +178,7 @@ export default function AtcTower({ active = true, onScore }) {
   const tRef = useLatest(t);
   const langRef = useLatest(lang);
   const scoreRef = useLatest(onScore);
+  const overRef = useLatest(onOver);
   const phaseRef = useLatest(phase);
   const activeRef = useLatest(active);
 
@@ -247,12 +250,15 @@ export default function AtcTower({ active = true, onScore }) {
     s.lives -= 1;
     s.fx.push({ kind: 'burst', x: at.x, y: at.y, t: 0 });
     sound.stamp();
+    shake(wrapRef.current, 6);
     flash(text, 'bad');
     if (s.lives <= 0 && !s.over) {
       s.over = true;
       setOver({ score: s.score, landed: s.landed, level: s.level, joke: gameOverJoke(['aviation', 'nepal'], langRef.current) });
       setPhase('over');
       scoreRef.current?.(s.score);
+      overRef.current?.(s.score);
+      sfx.over();
     }
     pushHud();
   };

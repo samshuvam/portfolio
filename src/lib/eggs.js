@@ -4,8 +4,8 @@ import { sound } from './sound';
 // Every easter egg stamps the visitor's passport. The hints are shown on
 // the empty stamp slots, so the passport doubles as a treasure map.
 export const EGGS = [
-  {id:'cosmos',stamp:'COSMOS',name:'Cosmic curiosity',hint:'Explore all three observatory views'},
-  {id:'voyager',stamp:'VOYAGER',name:'A hello to space',hint:'Listen with your eyes to the golden record'},
+  { id: 'cosmos', stamp: 'COSMOS', name: 'Cosmic curiosity', hint: 'Explore all three observatory views' },
+  { id: 'voyager', stamp: 'VOYAGER', name: 'A hello to space', hint: 'Listen with your eyes to the golden record' },
   { id: 'konami', stamp: 'KONAMI', name: 'Born in 2003', hint: 'An old cheat code on the keyboard' },
   { id: 'sita', stamp: 'JANAKI', name: 'Jai Siya Ram', hint: 'Type the name of Janakpur’s daughter' },
   { id: 'momo', stamp: 'MOMO', name: 'Momo rain', hint: 'Type Nepal’s favourite food' },
@@ -33,6 +33,8 @@ export const EGGS = [
   { id: 'gesture', stamp: 'HANDS UP', name: 'Look, no mouse', hint: 'Control something with your hand' },
   { id: 'tirhuta', stamp: 'MITHILAKSHAR', name: 'Signed in Tirhuta', hint: 'Write your own name in Tirhuta' },
   { id: 'joker', stamp: 'HAHA', name: 'Dad-joke survivor', hint: 'Read ten jokes' },
+  { id: 'festival', stamp: 'PARVA', name: 'Festival blessing', hint: 'Light the diyos, float an arghya or receive tika in the Festival pavilion' },
+  { id: 'hangar', stamp: 'FLEET', name: 'Hangar inspector', hint: 'Inspect the aircraft fleet in the Hangar' },
 ];
 
 let toastTimer = null;

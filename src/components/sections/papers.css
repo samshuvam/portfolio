@@ -149,3 +149,114 @@
     margin-left: auto;
   }
 }
+
+
+/* ---- Interactive 3D Folio Tilt, Equations & Architecture Stepper -------- */
+.paper {
+  transform: perspective(1100px) rotate(var(--tilt)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+}
+.paper:hover,
+.paper:focus-within {
+  transform: perspective(1100px) rotate(0deg) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-6px);
+}
+.paper-lamp-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    360px circle at var(--mx, 50%) var(--my, 30%),
+    rgb(240 168 48 / 0.14),
+    transparent 65%
+  );
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+.paper:hover .paper-lamp-glow {
+  opacity: 1;
+}
+.paper-top-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px dashed #d8d3c6;
+}
+.paper-eq {
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: #ede9dd;
+  color: #3a3428;
+  font: 600 0.65rem/1.2 var(--font-mono);
+}
+.paper-pipeline {
+  margin-top: 1.15rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid #dcd6c8;
+  background: rgb(238 233 221 / 0.65);
+  font-family: var(--font-sans);
+}
+.paper-pipeline-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+.paper-stage-tab {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.38rem 0.55rem;
+  border-radius: 6px;
+  border: 1px solid #d2cbbd;
+  background: #fbfaf6;
+  color: #46443f;
+  font: 500 0.72rem/1.15 var(--font-sans);
+  cursor: pointer;
+  text-align: left;
+  transition:
+    border-color 0.25s,
+    background-color 0.25s,
+    color 0.25s;
+}
+.paper-stage-tab span {
+  font: 700 0.64rem/1 var(--font-mono);
+  color: #8a5a00;
+}
+.paper-stage-tab.is-active {
+  border-color: #b87314;
+  background: #fff8ea;
+  color: #151412;
+}
+.paper-stage-detail {
+  margin: 0.55rem 0 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: #2c2b28;
+}
+.paper-review-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0.85rem 0 0;
+  padding: 0.65rem 0.8rem;
+  border-left: 3px solid var(--accent-fg);
+  border-radius: 0 6px 6px 0;
+  background: rgb(240 168 48 / 0.12);
+  font: italic 0.78rem/1.45 var(--font-sans);
+  color: #25221c;
+}
+.paper-review-note svg {
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+  color: #9e6200;
+}
+.paper-stamp {
+  cursor: pointer;
+}
+@media (max-width: 560px) {
+  .paper-pipeline-tabs {
+    grid-template-columns: 1fr;
+  }
+}

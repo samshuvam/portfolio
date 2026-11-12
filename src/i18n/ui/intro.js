@@ -4,6 +4,7 @@
 export default {
   en: {
     region: 'Flight SUV-1478 takeoff from Janakpur',
+    gear: 'Gear',
     skip: 'Skip',
     skipLabel: 'Skip the takeoff and open the site',
     boarding: 'Boarding',
@@ -29,6 +30,7 @@ export default {
   },
   ne: {
     region: 'जनकपुरबाट उडान SUV-1478 को टेकअफ',
+    gear: 'पाङ्ग्रा',
     skip: 'छोड्नुहोस्',
     skipLabel: 'टेकअफ छोडेर साइट खोल्नुहोस्',
     boarding: 'बोर्डिङ',
@@ -54,6 +56,7 @@ export default {
   },
   mai: {
     region: 'जनकपुर सँ उड़ान SUV-1478 केर टेकअफ',
+    gear: 'पहिया',
     skip: 'छोड़ू',
     skipLabel: 'टेकअफ छोड़ि साइट खोलू',
     boarding: 'बोर्डिङ',

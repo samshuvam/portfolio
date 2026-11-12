@@ -1,6 +1,7 @@
-import { createElement, Fragment, useEffect, useRef } from 'react';
+import { createElement, Fragment, useEffect, useRef, useState } from 'react';
 import {
   BriefcaseIcon,
+  ChatCircleDotsIcon,
   DownloadSimpleIcon,
   GraduationCapIcon,
   HandWavingIcon,
@@ -13,10 +14,12 @@ import {
 } from '@phosphor-icons/react';
 import { Term } from '../ui/Term';
 import Yap from '../ui/Yap';
+import { MdxArrow, MdxCharText } from '../ui/MdxButton';
 import TradingCard from './TradingCard';
 import { countUp } from '../work/countUp';
 import { profile, stats } from '../../data/profile';
-import { gsap, ScrollTrigger, reducedMotion, scrollToTarget } from '../../lib/motion';
+import { gsap, ScrollTrigger, SplitText, reducedMotion, scrollToTarget } from '../../lib/motion';
+import { sound } from '../../lib/sound';
 import { daysBetween, useNow, useWorld, worldNow } from '../../lib/world';
 import { useWeather } from '../../lib/weather';
 import { useT, useLang, useLocalize, localDigits, rich } from '../../i18n';
@@ -39,6 +42,157 @@ const clockFmt = new Intl.DateTimeFormat('en-GB', {
   second: '2-digit',
   hourCycle: 'h23',
 });
+
+/* ---- Reel 00:00-00:05 Kinetic Chat Hook + MDX Orbiting Capability Cloud ---- */
+
+const CHAT_PROMPTS = [
+  {
+    id: 'love',
+    q: {
+      en: 'Are you in love?',
+      ne: 'के तिमी प्रेममा छौ?',
+      mai: 'की अहाँ प्रेम मे छी?',
+    },
+    a: {
+      en: 'No. I am in AI, WebGL, and aviation. (Though Seat 1B on SUV-1478 is still open.)',
+      ne: 'होइन। म AI, WebGL र उड्डयनमा छु। (तर SUV-1478 को सिट 1B अझै खाली छ।)',
+      mai: 'नहि। हम AI, WebGL आ उड्डयन मे छी। (मुदा SUV-1478 क सीट 1B एखनो खाली अछि।)',
+    },
+  },
+  {
+    id: 'memory',
+    q: {
+      en: 'Why build bio-memory?',
+      ne: 'बायो-मेमोरी किन बनाएको?',
+      mai: 'बायो-मेमोरी किएक बनाओल?',
+    },
+    a: {
+      en: 'Because retraining an LLM every week is amnesia with a GPU bill. Ebbinghaus decay + LoRA sleep consolidation remembers like a human.',
+      ne: 'किनभने हरेक हप्ता LLM लाई पुन: तालिम दिनु महँगो बिर्सने बानी मात्र हो। एबिङहाउस वक्र र निद्रा LoRA ले मान्छेझैँ सम्झन्छ।',
+      mai: 'किएक तँ हर सप्ताह LLM केँ पुनः सिखाओल महग बिसरबाक आदति छी। एबिंगहाउस वक्र आ नीन LoRA लोक जकाँ मोन रखैत अछि।',
+    },
+  },
+  {
+    id: 'flight',
+    q: {
+      en: 'Where is SUV-1478 heading?',
+      ne: 'SUV-1478 कता उड्दै छ?',
+      mai: 'SUV-1478 कतय उड़ि रहल अछि?',
+    },
+    a: {
+      en: 'Departed Janakpur (JKR), cruising over Lalitpur at 1,350m, final destination TBA. Click any waypoint to ride along.',
+      ne: 'जनकपुर (JKR) बाट उडेर १,३५० मिटरमा ललितपुर माथि क्रुज गर्दै, अन्तिम गन्तव्य TBA।',
+      mai: 'जनकपुर (JKR) सँ उड़ि १,३५० मिटर पर ललितपुर ऊपर क्रूज करैत, अंतिम गंतव्य TBA।',
+    },
+  },
+];
+
+const ORBIT_PILLS = [
+  { label: '+203% RAG Uplift', target: '#work', angle: 0, radius: 112 },
+  { label: 'IEEE ICAII 2026', target: '#papers', angle: 60, radius: 120 },
+  { label: '4D eVTOL ATC', target: '#work', angle: 120, radius: 108 },
+  { label: 'Elser Symbolic', target: '#work', angle: 180, radius: 116 },
+  { label: '94.2% Bio-Retention', target: '#papers', angle: 240, radius: 122 },
+  { label: 'Mithila -> Lalitpur', target: '#journey', angle: 300, radius: 110 },
+];
+
+function ReelDialogueAndOrbit({ lang }) {
+  const [activePrompt, setActivePrompt] = useState(0);
+  const [typing, setTyping] = useState(false);
+
+  const selectPrompt = (idx) => {
+    if (idx === activePrompt && !typing) return;
+    sound.click();
+    setTyping(true);
+    setActivePrompt(idx);
+    window.setTimeout(() => {
+      setTyping(false);
+    }, 340);
+  };
+
+  const item = CHAT_PROMPTS[activePrompt];
+
+  return (
+    <div className="ab-reel-strip" data-portal-reveal="">
+      {/* Left: Reel 00:00-00:05 Kinetic Chat Dialogue Hook */}
+      <div className="ab-reel-chat">
+        <div className="ab-reel-chat-head">
+          <span className="ab-reel-chat-status">
+            <i aria-hidden="true" />
+            <ChatCircleDotsIcon size={15} weight="fill" aria-hidden="true" />
+            <span>CABIN INTERCOM · 121.5 MHz</span>
+          </span>
+          <span className="ab-reel-chat-tag">LIVE RELAY</span>
+        </div>
+
+        <div className="ab-reel-messages" aria-live="polite">
+          <div className="ab-msg ab-msg-in" key={`q-${item.id}`}>
+            <span className="ab-msg-sender">PASSENGER</span>
+            <p>{item.q[lang] || item.q.en}</p>
+          </div>
+
+          <div className={`ab-msg ab-msg-out ${typing ? 'is-typing' : 'is-ready'}`} key={`a-${item.id}-${typing}`}>
+            <span className="ab-msg-sender">CAPT. SHUVAM · SUV-1478</span>
+            {typing ? (
+              <div className="ab-typing-dots" aria-label="Typing reply">
+                <i />
+                <i />
+                <i />
+              </div>
+            ) : (
+              <p>{item.a[lang] || item.a.en}</p>
+            )}
+          </div>
+        </div>
+
+        <div className="ab-reel-prompts" role="group" aria-label="Ask a quick question">
+          {CHAT_PROMPTS.map((p, idx) => (
+            <button
+              key={p.id}
+              type="button"
+              data-btn-hover=""
+              aria-pressed={idx === activePrompt}
+              className={`ab-prompt-chip mdx-hover-target ${idx === activePrompt ? 'is-active' : ''}`}
+              onClick={() => selectPrompt(idx)}
+            >
+              <MdxCharText text={p.q[lang] || p.q.en} stepMs={9} />
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Right: MDX Floating Orbiting Capability Cloud */}
+      <div className="ab-mdx-orbit">
+        <div className="ab-orbit-rings" aria-hidden="true">
+          <span className="ab-orbit-ring ab-orbit-ring-1" />
+          <span className="ab-orbit-ring ab-orbit-ring-2" />
+        </div>
+        <div className="ab-orbit-core">
+          <span className="ab-orbit-call">SUV-1478</span>
+          <b>CORE STACK</b>
+        </div>
+        <div className="ab-orbit-cloud">
+          {ORBIT_PILLS.map((pill, i) => (
+            <button
+              key={pill.label}
+              type="button"
+              data-btn-hover=""
+              style={{ '--i': i, '--total': ORBIT_PILLS.length }}
+              className="ab-orbit-pill mdx-hover-target"
+              onClick={() => {
+                sound.click();
+                scrollToTarget(pill.target);
+              }}
+            >
+              <span className="ab-orbit-dot" aria-hidden="true" />
+              <MdxCharText text={pill.label} stepMs={9} />
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /* ---- Manifesto pills: tiny animated drawings inside the sentence ---- */
 
@@ -92,8 +246,6 @@ function Pill({ children }) {
   );
 }
 
-// Like rich(), but every word becomes its own span so it can rise in.
-// Glossary terms and pills stay whole.
 function wordsOf(text, nodes) {
   const out = [];
   String(text)
@@ -166,7 +318,6 @@ function LiveStrip({ t, lang }) {
   );
 }
 
-// His age, to eight decimals, ticking while it is on screen.
 function AgeTicker({ t, lang }) {
   const ref = useRef(null);
   useEffect(() => {
@@ -301,12 +452,23 @@ export default function About() {
   useEffect(() => {
     const el = root.current;
     if (!el) return undefined;
-    // Drawings inside the section only animate while it is on screen.
     const io = new IntersectionObserver(([entry]) => el.classList.toggle('is-live', entry.isIntersecting), { rootMargin: '120px' });
     io.observe(el);
 
+    const splits = [];
     const ctx = gsap.context(() => {
       if (reducedMotion()) return;
+      el.querySelectorAll('[data-split]').forEach((h) => {
+        const split = SplitText.create(h, { type: 'words', mask: 'words' });
+        splits.push(split);
+        gsap.from(split.words, {
+          yPercent: 110,
+          duration: 0.7,
+          ease: 'power4.out',
+          stagger: 0.05,
+          scrollTrigger: { trigger: h, start: 'top 88%', once: true },
+        });
+      });
       const words = gsap.utils.toArray('.manifesto .mw');
       gsap.from(words, {
         y: '0.42em',
@@ -344,7 +506,6 @@ export default function About() {
         scrollTrigger: { trigger: '.ab-facts', start: 'top 88%', once: true },
       });
 
-      // Stats: tiles rise, numbers count, figures draw.
       ScrollTrigger.create({
         trigger: '.ab-stats',
         start: 'top 85%',
@@ -356,7 +517,6 @@ export default function About() {
       });
       gsap.from('.ab-stat', { y: 40, opacity: 0, duration: 0.7, stagger: 0.08, scrollTrigger: { trigger: '.ab-stats', start: 'top 85%', once: true } });
 
-      // How I work: the route draws with scroll, a plane rides it.
       const route = el.querySelector('.ab-route-path');
       const plane = el.querySelector('.ab-route-plane');
       if (route && plane) {
@@ -371,7 +531,6 @@ export default function About() {
             end: 'bottom 60%',
             scrub: 0.6,
             onUpdate: (self) => {
-              // The SVG stretches to the row, so convert to screen space.
               const box = route.ownerSVGElement.getBoundingClientRect();
               const sx = box.width / 1000;
               const sy = box.height / 120;
@@ -389,6 +548,7 @@ export default function About() {
     return () => {
       io.disconnect();
       ctx.revert();
+      splits.forEach((split) => split.revert());
     };
   }, [lang]);
 
@@ -451,13 +611,16 @@ export default function About() {
           })}
         </p>
 
+        {/* Instagram Reel 00:00-00:05 Kinetic Chat Hook + MDX Orbiting Capability Cloud */}
+        <ReelDialogueAndOrbit lang={lang} />
+
         <div className="ab-grid">
           <div className="ab-card-col">
             <TradingCard />
           </div>
 
           <div className="about-copy">
-            <h2 id="about-title" className="t-title ab-title" data-motion-title="1">
+            <h2 id="about-title" className="t-title ab-title" data-split key={lang}>
               {tc('about.hi')} <span className="light">{tc('about.hiLight')}</span>
             </h2>
             <p className="t-lede ab-lede">
@@ -500,25 +663,35 @@ export default function About() {
             </dl>
 
             <div className="ab-actions">
-              <a className="btn btn-accent" href={profile.cv} target="_blank" rel="noopener noreferrer">
-                <DownloadSimpleIcon size={18} weight="bold" aria-hidden="true" /> {tc('about.cv')}
+              <a
+                data-btn-hover=""
+                className="btn btn-accent mdx-hover-target"
+                href={profile.cv}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <DownloadSimpleIcon size={18} weight="bold" aria-hidden="true" />
+                <MdxCharText text={tc('about.cv')} />
+                <MdxArrow size={17} />
               </a>
               <a
-                className="btn btn-ghost"
+                data-btn-hover=""
+                className="btn btn-ghost mdx-hover-target"
                 href="#contact"
                 onClick={(e) => {
                   e.preventDefault();
                   scrollToTarget('#contact');
                 }}
               >
-                <HandWavingIcon size={18} weight="duotone" aria-hidden="true" /> {t('sayHi')}
+                <HandWavingIcon size={18} weight="duotone" aria-hidden="true" />
+                <MdxCharText text={t('sayHi')} />
               </a>
             </div>
           </div>
         </div>
 
         <div className="ab-stats-wrap">
-          <h3 className="ab-sub" data-motion-title="1">
+          <h3 className="ab-sub" data-split key={lang}>
             {t('statsTitle')}
           </h3>
           <ul className="ab-stats">
@@ -547,7 +720,7 @@ export default function About() {
 
         <div className="ab-how">
           <div className="ab-how-head">
-            <h3 className="ab-sub" data-motion-title="1">
+            <h3 className="ab-sub" data-split key={lang}>
               {tc('about.howTitle')}
             </h3>
             <p className="ab-how-lede">{t('howLede')}</p>
