@@ -11,7 +11,7 @@ import { MdxArrow, MdxCharText } from '../ui/MdxButton';
 import './papers.css';
 
 const PAPER_EXTRAS = {
-  'bio-memory-paper': {
+  'icaii-2026': {
     equation: 'R(t) = exp(-t / S_i)  ·  ΔW = α · LoRA(E_sleep)',
     reviewerNote: {
       en: 'Reviewer #2: "Strong biological grounding. Combines Ebbinghaus retention pruning with asynchronous sleep-phase LoRA consolidation on a single consumer GPU."',
@@ -48,12 +48,12 @@ const PAPER_EXTRAS = {
       },
     ],
   },
-  'evtol-atc-paper': {
+  'icaast-2024': {
     equation: '∀ i≠j : ‖P_i(t) - P_j(t)‖_4D ≥ d_safe(w_wind)',
     reviewerNote: {
-      en: 'Reviewer #1: "Elegant 4D trajectory reservation. Deconflicts dense multi-operator eVTOL & drone corridors in under 250 ms with +38% route efficiency."',
-      ne: 'समीक्षक #१: "उत्कृष्ट ४डी मार्ग आरक्षण। २५० मिलिसेकेन्ड भित्र घना ड्रोन र eVTOL मार्गहरू सुरक्षित गर्दछ।"',
-      mai: 'समीक्षक #१: "उत्कृष्ट ४डी मार्ग आरक्षण। २५० मिलिसेकेन्ड मे घना ड्रोन आ eVTOL मार्ग सुरक्षित करैत अछि।"',
+      en: 'Reviewer #1: "Strong 4D spatio-temporal trajectory conflict detection combining GeoPandas waypoint modeling with 96.4% XGBoost flight-safety risk classification."',
+      ne: 'समीक्षक #१: "उत्कृष्ट ४डी मार्ग द्वन्द्व पहिचान — GeoPandas र ९६.४% XGBoost जोखिम वर्गीकरणको संयोजन।"',
+      mai: 'समीक्षक #१: "उत्कृष्ट ४डी मार्ग द्वन्द्व पहिचान — GeoPandas आ ९६.४% XGBoost जोखिम वर्गीकरणक संयोजन।"',
     },
     stages: [
       {
@@ -111,7 +111,7 @@ function Paper({ p: original, i }) {
   const lang = useLang();
   const loc = useLocalize(overlay);
   const p = loc(original);
-  const extra = PAPER_EXTRAS[original.id] || PAPER_EXTRAS['bio-memory-paper'];
+  const extra = PAPER_EXTRAS[original.id] || PAPER_EXTRAS['icaii-2026'];
   const [copied, setCopied] = useState(false);
   const [plain, setPlain] = useState(false);
   const [stageIdx, setStageIdx] = useState(0);
@@ -330,6 +330,37 @@ export default function Papers() {
           {papers.map((p, i) => (
             <Paper key={p.id} p={p} i={i} />
           ))}
+        </div>
+
+        {/* 2027 Graduate Research Proposals & Active Working Manuscripts */}
+        <div className="papers-proposals" data-portal-reveal="">
+          <div className="papers-prop-head">
+            <span className="t-fig">2027 MPHIL / MASTER’S RESEARCH AGENDA</span>
+            <h3>Active proposals &amp; working manuscripts.</h3>
+          </div>
+          <div className="papers-prop-grid">
+            <article className="papers-prop-card">
+              <span className="t-label">PROPOSAL 01 · EMBODIED AI &amp; ROBOTICS</span>
+              <h4>Spatiotemporal 4D World-Action Modeling &amp; VLM Failure-Aware Planning</h4>
+              <p>
+                Coupling dense 4D trajectory fields with multimodal vision-language failure diagnosis and continual episodic adaptation for unstructured autonomous mobility and eVTOL urban airspace (&lt;250 ms conflict resolution).
+              </p>
+            </article>
+            <article className="papers-prop-card">
+              <span className="t-label">PROPOSAL 02 · NEURO-SYMBOLIC AI</span>
+              <h4>Continual Graph-State Bio-Memory &amp; Compositional Symbolic Encoding</h4>
+              <p>
+                Unifying structured knowledge-graph memory, Ebbinghaus decay, sleep-phase LoRA consolidation, and Elser symbolic primitives for trustworthy, low-footprint lifelong agents on constrained hardware.
+              </p>
+            </article>
+            <article className="papers-prop-card">
+              <span className="t-label">MANUSCRIPT DRAFT · LOCAL LLMS</span>
+              <h4>Maxtok (DTG-Seg): Dynamic Template-Guided Segmented Generation</h4>
+              <p>
+                Enabling 4,096-token local models (Ollama / llama.cpp) to synthesize verified long-form documents via Iterative Full Window Injection — achieving +203% over naive RAG and 3.4× token efficiency across 500+ benchmark queries.
+              </p>
+            </article>
+          </div>
         </div>
       </div>
     </section>

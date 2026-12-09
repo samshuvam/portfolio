@@ -1,0 +1,344 @@
+/* ==========================================================================
+   4D World-Action Model Continuity Stage (Maison Crumb 01->06 optical-axis
+   choreography + adaptive contrast inversion + Genie world steering +
+   CHURN word-fill manifesto).
+   ========================================================================== */
+
+.wm-root {
+  position: relative;
+  z-index: var(--z-content);
+}
+
+.wm-track {
+  position: relative;
+  height: 440svh;
+}
+
+.wm-stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: clamp(4.75rem, 8vh, 5.8rem) clamp(1.25rem, 4vw, 3.2rem) clamp(1.25rem, 3vh, 2.2rem);
+  transition:
+    background-color 0.65s cubic-bezier(0.16, 1, 0.3, 1),
+    color 0.55s ease;
+}
+
+.wm-stage.is-light {
+  background-color: #f4f1e8;
+  color: #1b1714;
+  --wm-muted: #5a544c;
+  --wm-line: rgba(27, 23, 20, 0.14);
+  --wm-pill-bg: #1e1612;
+  --wm-pill-fg: #f7f4ec;
+  --wm-card-bg: #ffffff;
+}
+
+:root[data-theme='night'] .wm-stage.is-light {
+  background-color: #ede9de;
+  color: #191614;
+}
+
+.wm-stage.is-dark {
+  background-color: #070b14;
+  color: #f4f8ff;
+  --wm-muted: rgba(220, 234, 250, 0.76);
+  --wm-line: rgba(255, 255, 255, 0.16);
+  --wm-pill-bg: #f4f8ff;
+  --wm-pill-fg: #070b14;
+  --wm-card-bg: rgba(15, 22, 36, 0.92);
+}
+
+.wm-chrome {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--wm-line);
+}
+.wm-brand,
+.wm-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  font: 600 0.68rem / 1 var(--font-mono);
+  letter-spacing: 0.14em;
+}
+.wm-stage.is-dark .wm-status {
+  color: #6df5d6;
+}
+
+.wm-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* ---- Stage Typography Overlay ---- */
+.wm-overlay {
+  position: relative;
+  z-index: 3;
+  align-self: center;
+  max-width: min(440px, 42vw);
+  animation: wm-stage-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.wm-overlay.is-left {
+  justify-self: start;
+}
+.wm-overlay.is-right {
+  justify-self: end;
+  text-align: left;
+  margin-right: clamp(2.2rem, 5vw, 4.5rem);
+}
+@keyframes wm-stage-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+.wm-eyebrow {
+  margin: 0 0 0.65rem;
+  font: 600 0.68rem / 1.2 var(--font-mono);
+  letter-spacing: 0.14em;
+  color: var(--wm-muted);
+}
+.wm-headline {
+  margin: 0 0 0.9rem;
+  display: grid;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: clamp(2.4rem, 5.2vw, 4.6rem);
+  line-height: 0.92;
+  letter-spacing: -0.03em;
+}
+.wm-body {
+  margin: 0 0 1.2rem;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  color: var(--wm-muted);
+  max-width: 36ch;
+}
+.wm-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0.65rem 1.25rem;
+  border-radius: 999px;
+  border: 0;
+  background: var(--wm-pill-bg);
+  color: var(--wm-pill-fg);
+  font: 600 0.85rem / 1 var(--font-sans);
+  cursor: pointer;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.wm-cta:hover {
+  transform: translateY(-2px);
+}
+
+/* ---- Maison Crumb Stage 06 Floating Tilted Spec Cards ---- */
+.wm-spec-cards {
+  position: absolute;
+  left: clamp(1.5rem, 4.5vw, 4rem);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  display: grid;
+  gap: 1rem;
+  width: min(290px, 30vw);
+}
+.wm-spec-card {
+  padding: 1rem 1.1rem;
+  border-radius: 16px;
+  background: var(--wm-card-bg);
+  border: 1px solid rgba(27, 23, 20, 0.1);
+  box-shadow: 0 22px 44px -22px rgba(24, 18, 12, 0.28);
+  transform: rotate(var(--tilt, 0deg));
+  animation: wm-card-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.wm-spec-card.is-c-1 { margin-left: 2.2rem; animation-delay: 0.08s; }
+.wm-spec-card.is-c-2 { margin-left: 0.6rem; animation-delay: 0.16s; }
+@keyframes wm-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px) rotate(var(--tilt, 0deg)) scale(0.95);
+  }
+}
+.wm-spec-k {
+  display: block;
+  font: 700 0.66rem / 1 var(--font-mono);
+  letter-spacing: 0.14em;
+  color: #5c534a;
+}
+.wm-squiggle {
+  display: block;
+  width: 72px;
+  height: 11px;
+  margin: 0.32rem 0;
+}
+.wm-spec-card b {
+  display: block;
+  font: 700 1.45rem / 1.1 var(--font-display);
+  color: #191512;
+}
+.wm-spec-card p {
+  margin: 0.22rem 0 0;
+  font-size: 0.78rem;
+  color: #5a5248;
+}
+
+/* ---- Right-Edge 01..06 Vertical Rail ---- */
+.wm-rail {
+  position: absolute;
+  right: clamp(0.85rem, 2.2vw, 1.85rem);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 4;
+  display: grid;
+  gap: 0.85rem;
+}
+.wm-rail-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: 0;
+  background: transparent;
+  color: var(--wm-muted);
+  font: 600 0.64rem / 1 var(--font-mono);
+  cursor: pointer;
+  padding: 0.2rem;
+}
+.wm-rail-dot i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.4;
+  transition: transform 0.25s, opacity 0.25s, background-color 0.25s;
+}
+.wm-rail-dot.is-active {
+  color: inherit;
+}
+.wm-rail-dot.is-active i {
+  opacity: 1;
+  transform: scale(1.45);
+  background: #c8322b;
+}
+.wm-stage.is-dark .wm-rail-dot.is-active i {
+  background: #6df5d6;
+}
+
+/* ---- Bottom Counter + Genie-Style Interactive World Steer Bar ---- */
+.wm-footer {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.9rem;
+  padding-top: 0.75rem;
+  padding-right: clamp(0px, 21vw, 310px);
+  border-top: 1px solid var(--wm-line);
+}
+.wm-counter {
+  font-family: var(--font-serif);
+  font-size: clamp(2.2rem, 4.5vw, 3.6rem);
+  font-weight: 700;
+  line-height: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+.wm-steer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.wm-steer-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-right: 0.25rem;
+  font: 700 0.64rem / 1 var(--font-mono);
+  letter-spacing: 0.12em;
+  color: var(--wm-muted);
+}
+.wm-steer-btn {
+  padding: 0.42rem 0.78rem;
+  border-radius: 999px;
+  border: 1px solid var(--wm-line);
+  background: transparent;
+  color: inherit;
+  font: 600 0.72rem / 1 var(--font-mono);
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+}
+.wm-steer-btn:hover {
+  border-color: currentColor;
+}
+.wm-steer-btn.is-on {
+  background: var(--wm-pill-bg);
+  border-color: var(--wm-pill-bg);
+  color: var(--wm-pill-fg);
+}
+
+/* ---- Scroll-Scrubbed Word-Fill Manifesto (CHURN Signature Beat) ---- */
+.wm-manifesto-wrap {
+  padding-block: clamp(4.5rem, 10vw, 8rem);
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.wm-manifesto-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(240px, 0.75fr);
+  gap: clamp(2rem, 5vw, 4.5rem);
+  align-items: start;
+}
+.wm-manifesto-text {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.75rem, 3.4vw, 3rem);
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+}
+.wm-mword {
+  color: color-mix(in oklab, var(--ink) 20%, transparent);
+  transition: color 0.28s ease;
+}
+.wm-mword.is-lit {
+  color: var(--ink);
+}
+.wm-manifesto-side {
+  display: grid;
+  gap: 0.85rem;
+  padding-top: 0.45rem;
+  color: var(--ink-2);
+  font-size: 0.95rem;
+  line-height: 1.65;
+}
+
+@media (max-width: 900px) {
+  .wm-overlay {
+    max-width: 100%;
+    align-self: end;
+    margin-right: 0 !important;
+  }
+  .wm-spec-cards {
+    display: none;
+  }
+  .wm-manifesto-grid {
+    grid-template-columns: 1fr;
+  }
+}

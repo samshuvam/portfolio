@@ -35,8 +35,9 @@ const fog = (variant, loadInner) => () =>
 // [key, ids that must exist before the section loads, placeholder height, loader]
 const SECTIONS = [
   ['festival', ['festival'], '90vh', () => import('./components/festival/Festival')],
-  ['work', ['work'], '420vh', () => import('./components/work/Work')],
+  ['work', ['work'], '170vh', () => import('./components/work/Work')],
   ['lab', ['lab'], '140vh', () => import('./components/lab/Lab')],
+  ['world-model', ['world-model'], '480vh', () => import('./components/worldmodel/WorldModelContinuity')],
   ['arcade', ['arcade'], '240vh', () => import('./components/arcade/Arcade')],
   ['papers', ['papers'], '150vh', fog('smog', () => import('./components/sections/Papers'))],
   ['logbook', ['logbook'], '280vh', () => import('./components/sections/Logbook')],

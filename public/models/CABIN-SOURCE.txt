@@ -3,6 +3,7 @@ by franck-vmd (https://github.com/franck-vmd/Boeing-777-Flightgear,
 777-VMD/Models/Seating), licensed under the GNU GPL version 2
 (see LICENSE-cabin-GPL.txt).
 
-The original mesh, textures and the conversion script are published in the
-site's source repository: assets-src/cabin-source/ and scripts/build-cabin.py
-(https://github.com/samshuvam).
+Written offer (GPL v2, section 3b): for at least three years from the date
+of publication, the original mesh, textures and the conversion script used
+to produce cabin-first-class.glb are available to any third party on request,
+free of charge beyond the cost of delivery. Email suvmith@gmail.com.

@@ -464,3 +464,17 @@ html[data-lang='mai'] .hero-live-grid dt {
     animation: none;
   }
 }
+
+
+.hero-chip-winter {
+  border-color: rgba(154, 212, 255, 0.45);
+  background: rgba(14, 34, 58, 0.44);
+}
+.hero-winter-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #8fd8ff;
+  box-shadow: 0 0 12px #8fd8ff;
+  flex-shrink: 0;
+}

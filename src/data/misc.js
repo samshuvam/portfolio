@@ -13,12 +13,18 @@ export const youtubeId = (url) => {
   }
 };
 
-// The now log, in Shuvam's own words. Update it whenever.
+// The now log, in Shuvam's own words. Updated for Nepal Winter 2083 (Dec 2026).
 export const nowLog = [
-  { label: 'Now', text: 'Refining research systems, documenting experiments and turning technical work into clearer public explanations, alongside my work, of course.' },
-  { label: 'Next', text: 'Sleeping, and waiting for Dashain, Tihar and Chhath. Enjoying the waiting period too.' },
+  {
+    label: 'Now',
+    text: 'Researching 4D Spatiotemporal World-Action Models & Neuro-Symbolic Bio-Memory while preparing 2027 MPhil / Master’s research applications (Australia RTP, Erasmus Mundus DEAI, KAIST, POSTECH & SNU) — alongside Odoo ERP and EV analytics systems at SatyaDip International in Lalitpur.',
+  },
+  {
+    label: 'Next',
+    text: 'Pushing Maxtok (DTG-Seg) and Elser symbolic prototypes further, surviving Lalitpur’s 3°C winter mornings and Janakpur sheetlahar fog, catching winter cricket, and waiting for Vivah Panchami, Yomari Punhi, and Maghe Sankranti.',
+  },
 ];
-export const nowUpdated = 'Ashwin 2083 (October 2026)';
+export const nowUpdated = 'Mangsir 2083 (December 2026)';
 
 // Testimonials only render once they are approved with a real name.
 export const testimonials = [

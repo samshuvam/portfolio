@@ -22,6 +22,7 @@ const CHAPTER_IDS = [
   'festival',
   'work',
   'lab',
+  'world-model',
   'arcade',
   'papers',
   'logbook',
@@ -55,6 +56,7 @@ const POSES = {
   festival: { x: -0.56, y: 0.64, z: -9.5, povRx: -0.18, povRy: 0.12, s: 0.12, yaw: -16, pitch: 0.11, drift: 0.22, swoopZ: 3.4 },
   work: { x: 0.72, y: 0.36, z: -6.5, povRx: 0.46, povRy: -0.14, s: 0.15, yaw: -28, pitch: -0.05, drift: 0.14, swoopZ: 4.8, flyby: true },
   lab: { x: -0.68, y: -0.34, z: -8.2, povRx: 0.16, povRy: 0.15, s: 0.14, yaw: 162, pitch: 0.06, drift: 0.15, swoopZ: 4.2 },
+  'world-model': { x: 0.85, y: 0.65, z: -13.0, povRx: 0.12, povRy: 0, s: 0.1, yaw: -16, pitch: 0.1, hide: true },
   arcade: { x: 0.7, y: 0.52, z: -10.5, povRx: -0.14, povRy: -0.1, s: 0.12, yaw: -148, pitch: 0.09, drift: 0.14, swoopZ: 3.6 },
   papers: { x: 0.68, y: 0.58, z: -7.5, povRx: 0.56, povRy: 0.06, s: 0.15, yaw: -24, pitch: -0.04, drift: 0.16, swoopZ: 3.8 },
   logbook: { x: -0.6, y: -0.18, z: 3.4, povRx: 0.22, povRy: 0.18, s: 0.25, yaw: 212, pitch: 0.07, drift: 0.18, swoopZ: 2.0, flyby: true },
@@ -179,8 +181,8 @@ export default function PlaneLayer() {
     }
     planeBus.ready = true;
     const isMobile = () => window.innerWidth < 768;
-    const maxDpr = () => optimalDpr(1.75, 1.35, 1.05);
-    const adaptiveDpr = createAdaptiveDpr(renderer, { min: 0.85, max: maxDpr() });
+    const maxDpr = () => optimalDpr(1.45, 1.15, 0.95);
+    const adaptiveDpr = createAdaptiveDpr(renderer, { min: 0.75, max: maxDpr() });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1;
@@ -308,7 +310,7 @@ export default function PlaneLayer() {
     const view = { w: 1, h: 1 };
 
     // ---- measure all chapters in document order -----------------------------
-    const page = { sections: [], hero: null };
+    const page = { sections: [], hero: null, archive: null };
     const measure = () => {
       const y0 = window.scrollY;
       page.sections = CHAPTER_IDS.map((id) => {
@@ -317,6 +319,11 @@ export default function PlaneLayer() {
         const r = el.getBoundingClientRect();
         return { id, top: r.top + y0, bottom: r.bottom + y0 };
       }).filter(Boolean);
+      const archiveEl = document.querySelector('.archive');
+      if (archiveEl) {
+        const ra = archiveEl.getBoundingClientRect();
+        page.archive = { top: ra.top + y0, bottom: ra.bottom + y0 };
+      } else page.archive = null;
       const heroEl = document.getElementById('top');
       const a = document.querySelector('.hero-line-1 .hero-line-text');
       const b = document.querySelector('.hero-line-2 .hero-line-text');
@@ -348,7 +355,6 @@ export default function PlaneLayer() {
     resize();
     window.addEventListener('resize', resize);
     ScrollTrigger.addEventListener('refresh', measure);
-    const measureTimer = setInterval(measure, 2500);
     document.fonts?.ready?.then(measure).catch(() => {});
 
     // Frustum half-extents at any 3D depth z (camera is at z = CAM_Z = 14).
@@ -778,15 +784,21 @@ export default function PlaneLayer() {
         );
       }
 
-      if (now - archiveCheck > 0.8) {
+      if (now - archiveCheck > 3.0) {
         archiveCheck = now;
-        archive = document.querySelector('.archive');
+        const archiveEl = document.querySelector('.archive');
+        if (archiveEl) {
+          const ra = archiveEl.getBoundingClientRect();
+          page.archive = { top: ra.top + window.scrollY, bottom: ra.bottom + window.scrollY };
+        } else page.archive = null;
       }
       let archivePass = false;
-      if (!landing && !winPose && !sweeping && archive) {
-        const r = archive.getBoundingClientRect();
+      if (!landing && !winPose && !sweeping && page.archive) {
+        const sy = window.scrollY;
+        const rTop = page.archive.top - sy;
+        const rBottom = page.archive.bottom - sy;
         const p = (st.clock % 28) / 28;
-        if (r.top < view.h * 0.7 && r.bottom > view.h * 0.2 && p < 0.65) {
+        if (rTop < view.h * 0.7 && rBottom > view.h * 0.2 && p < 0.65) {
           archivePass = true;
           const q = p / 0.65;
           setTarget(
@@ -1095,7 +1107,6 @@ export default function PlaneLayer() {
       gsap.killTweensOf(st);
       clearInterval(introWait);
       clearInterval(reducedTimer);
-      clearInterval(measureTimer);
       ScrollTrigger.removeEventListener('refresh', measure);
       window.removeEventListener('resize', resize);
       if (still) window.removeEventListener('resize', still);

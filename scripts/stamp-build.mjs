@@ -4,7 +4,7 @@ const date=new Date(),parts=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{
 let commit=process.env.GITHUB_SHA;
 if(!commit){try{commit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();}catch{commit='local';}}
 const months='JFMAMJJASOND';
-const release={code:`PS${parts.day}${months[Number(parts.month)-1]}-${parts.year.slice(-2)}-${parts.hour}${parts.minute}${parts.second}NPT`,createdAt:date.toISOString(),npt:`${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second} NPT`,commit,shortCommit:commit.slice(0,7)};
+const release={code:`PS${parts.day}${months[Number(parts.month)-1]}-${parts.year.slice(-2)}-${parts.hour}${parts.minute}${parts.second}NPT`,createdAt:date.toISOString(),npt:`${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second} NPT`,shortCommit:commit.slice(0,7)};
 await mkdir('src/data',{recursive:true});
 for(const path of ['src/data/release.generated.json','public/build-info.json'])await writeFile(path,JSON.stringify(release,null,2)+'\n');
 console.log(`Build ${release.code} / ${release.shortCommit}`);

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FlameIcon, SparkleIcon, SunHorizonIcon, WindIcon } from '@phosphor-icons/react';
+import { AirplaneTakeoffIcon, CloudFogIcon, FlameIcon, SnowflakeIcon, SparkleIcon, SunHorizonIcon, WindIcon } from '@phosphor-icons/react';
 import { FESTIVALS } from '../../data/festivals';
 import { useWorld, daysBetween } from '../../lib/world';
 import { useWeather } from '../../lib/weather';
@@ -10,6 +10,198 @@ import { useLang, useLocalize, localDigits } from '../../i18n';
 import festivalOverlay from '../../i18n/content/festivals';
 import { MdxCharText } from '../ui/MdxButton';
 import './festival.css';
+
+const WINTER_BANDS = [
+  {
+    id: 'janakpur',
+    elev: '78 m',
+    place: 'Janakpur Dham · Terai',
+    tag: 'SHEETLAHAR SUPER-FOG',
+    temp: '07–21°C',
+    dew: '07°C · 96% RH',
+    vis: 'RVR 75–350 m',
+    sky: 'Dense morning radiation fog; CAT IIIB low-vis departures till ~11:00 NPT.',
+    tone: '#78b7e6',
+    snow: '0% (Plains inversion)',
+  },
+  {
+    id: 'lalitpur',
+    elev: '1,350 m',
+    place: 'Lalitpur & Kathmandu Valley',
+    tag: 'FROST MORNINGS · CRISP SUN',
+    temp: '02–19°C',
+    dew: '01°C · Ground Frost',
+    vis: '1.2 km AM → 18 km PM',
+    sky: 'Rime frost on Patan rooftops at 06:00, clearing by 10:00 into crystalline Himalayan cobalt skies.',
+    tone: '#9bcfff',
+    snow: 'Morning ground frost',
+  },
+  {
+    id: 'phulchowki',
+    elev: '2,762 m',
+    place: 'Phulchowki & Chandragiri Rim',
+    tag: 'VALLEY SNOWLINE',
+    temp: '-02–08°C',
+    dew: '-03°C · Freezing Level',
+    vis: 'Cloud-capped ridges',
+    sky: 'Western disturbance clouds brush Lalitpur’s southern rim with fresh winter snow dustings.',
+    tone: '#d4ecff',
+    snow: 'Intermittent Jan–Feb dusting',
+  },
+  {
+    id: 'sagarmatha',
+    elev: '8,848.86 m',
+    place: 'Sagarmatha · FL290 Jet Stream',
+    tag: '140 KT SUBTROPICAL JET',
+    temp: '-36°C',
+    dew: 'Sub-zero dry air',
+    vis: 'CAVOK · 200+ km',
+    sky: 'Peak winter clarity from the valley floor; roaring westerly jet carves snow plumes off the summit.',
+    tone: '#63a4ff',
+    snow: 'Permanent glacial snowpack',
+  },
+];
+
+const WINTER_TIMELINE = [
+  { date: 'DEC 14', label: 'Vivah Panchami', place: 'Janakpur · 72 Sarovars lit in mist' },
+  { date: 'DEC 24', label: 'Yomari Punhi', place: 'Lalitpur · Warm chaku-sesame solstice feast' },
+  { date: 'DEC 30', label: 'Tamu Lhosar', place: 'Poush 15 · Longest winter nights turn' },
+  { date: 'JAN 05–20', label: 'Peak Valley Frost', place: 'Lalitpur 2°C dawn · Terai Sheetlahar' },
+  { date: 'JAN 15', label: 'Maghe Sankranti', place: 'Magh 1 · Til ko laddu, chaku & sun' },
+  { date: 'JAN–FEB', label: 'Western Disturbances', place: 'Phulchowki snow dustings & crisp vistas' },
+];
+
+function FrostWindowPane({ onWiped }) {
+  const canvasRef = useRef(null);
+  const [clearedPct, setClearedPct] = useState(0);
+  const wipedPixels = useRef(0);
+  const stamped = useRef(false);
+
+  const seedFrost = () => {
+    const c = canvasRef.current;
+    if (!c) return;
+    const ctx = c.getContext('2d');
+    const w = c.width;
+    const h = c.height;
+    ctx.globalCompositeOperation = 'source-over';
+    const g = ctx.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, 'rgba(220, 236, 252, 0.94)');
+    g.addColorStop(0.5, 'rgba(202, 224, 246, 0.91)');
+    g.addColorStop(1, 'rgba(232, 244, 255, 0.95)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    // Crystalline frost ferns & rime speckles
+    ctx.strokeStyle = 'rgba(255,255,255,0.62)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 42; i++) {
+      const cx = ((i * 83) % w);
+      const cy = ((i * 59) % h);
+      const r = 10 + (i % 5) * 6;
+      for (let k = 0; k < 6; k++) {
+        const a = (k * Math.PI) / 3 + i * 0.2;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+        ctx.stroke();
+      }
+    }
+    ctx.fillStyle = 'rgba(130, 172, 212, 0.16)';
+    for (let i = 0; i < 160; i++) {
+      ctx.beginPath();
+      ctx.arc((i * 47) % w, (i * 31) % h, 1 + (i % 3), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    wipedPixels.current = 0;
+    setClearedPct(0);
+  };
+
+  useEffect(() => {
+    seedFrost();
+  }, []);
+
+  const wipeAt = (clientX, clientY) => {
+    const c = canvasRef.current;
+    if (!c) return;
+    const rect = c.getBoundingClientRect();
+    const x = ((clientX - rect.left) / rect.width) * c.width;
+    const y = ((clientY - rect.top) / rect.height) * c.height;
+    const ctx = c.getContext('2d');
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    const rg = ctx.createRadialGradient(x, y, 4, x, y, 38);
+    rg.addColorStop(0, 'rgba(0,0,0,0.95)');
+    rg.addColorStop(0.6, 'rgba(0,0,0,0.55)');
+    rg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = rg;
+    ctx.beginPath();
+    ctx.arc(x, y, 38, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    wipedPixels.current = Math.min(100, wipedPixels.current + 3.2);
+    const pct = Math.min(100, Math.round(wipedPixels.current));
+    setClearedPct(pct);
+    if (pct >= 35 && !stamped.current) {
+      stamped.current = true;
+      onWiped?.();
+    }
+  };
+
+  return (
+    <div className="fest-frost-wrap">
+      <div className="fest-frost-stage">
+        <svg viewBox="0 0 420 230" className="fest-frost-bg" aria-hidden="true">
+          <defs>
+            <linearGradient id="win-sky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#143662" />
+              <stop offset="56%" stopColor="#4f88c2" />
+              <stop offset="100%" stopColor="#f3cfb0" />
+            </linearGradient>
+          </defs>
+          <rect width="420" height="230" fill="url(#win-sky)" />
+          <circle cx="326" cy="64" r="24" fill="#fff2cf" opacity="0.92" />
+          {/* Snow-capped Himalaya */}
+          <path d="M0 156 L55 96 L96 122 L152 68 L208 118 L266 74 L322 114 L375 84 L420 120 L420 230 L0 230 Z" fill="#e9f4ff" />
+          <path d="M55 96 L96 122 L76 156 L22 156 Z M152 68 L208 118 L175 158 L120 158 Z M266 74 L322 114 L290 158 L242 158 Z" fill="#9bc2e6" opacity="0.55" />
+          {/* Snow-dusted Phulchowki ridge & Patan silhouette */}
+          <path d="M0 178 Q95 142 210 164 T420 154 L420 230 L0 230 Z" fill="#2c445c" />
+          <path d="M0 198 H420 V230 H0 Z" fill="#132131" />
+          <text x="16" y="218" fill="#d4ebff" fontSize="10" fontFamily="var(--font-mono)" letterSpacing="1.4">
+            LALITPUR DAWN · 03°C · PHULCHOWKI RIM 2,762M
+          </text>
+        </svg>
+        <canvas
+          ref={canvasRef}
+          width={420}
+          height={230}
+          className="fest-frost-canvas"
+          onPointerMove={(e) => {
+            if (e.buttons === 1 || e.pointerType === 'mouse') wipeAt(e.clientX, e.clientY);
+          }}
+          onPointerDown={(e) => wipeAt(e.clientX, e.clientY)}
+          aria-label="Drag across frosted Lalitpur window to wipe away morning ice crystals"
+        />
+        <span className="fest-frost-badge">
+          {clearedPct > 10 ? `${clearedPct}% DEFROSTED` : 'WIPE FROST WITH CURSOR'}
+        </span>
+      </div>
+      <div className="fest-sky-actions">
+        <button type="button" data-btn-hover="" className="btn btn-ghost btn-sm mdx-hover-target" onClick={seedFrost}>
+          <SnowflakeIcon size={15} weight="bold" aria-hidden="true" />
+          <MdxCharText text="Re-Frost Glass" />
+        </button>
+        <button
+          type="button"
+          data-btn-hover=""
+          className="btn btn-accent btn-sm mdx-hover-target"
+          onClick={() => window.dispatchEvent(new CustomEvent('ss-replay-takeoff'))}
+        >
+          <AirplaneTakeoffIcon size={15} weight="bold" aria-hidden="true" />
+          <MdxCharText text="Fly JKR Fog CAT IIIB" />
+        </button>
+      </div>
+    </div>
+  );
+}
 
 const DASHAIN_DAYS = [
   { day: 1, name: 'Ghatasthapana', np: 'घटस्थापना', goddess: 'Shailaputri', note: 'Sowing barley seeds in sacred river sand for jamara.' },
@@ -39,10 +231,11 @@ const TIHAR_DAYS = [
 
 const COPY = {
   en: {
-    kicker: 'PARVA · LIVING NEPAL CALENDAR 2083 BS',
-    titleA: 'Festivals of',
-    titleB: 'home & sky.',
-    lede: 'In Janakpur and Lalitpur, the year is measured by kites on the roof, clay diyos on the steps, and offerings to the sun in the pond. Explore all three interactive pavilions live.',
+    kicker: 'HIMADA & PARVA · NEPAL WINTER 2083 BS (DEC 2026 – FEB 2027)',
+    titleA: 'Winter over',
+    titleB: 'Lalitpur & Terai.',
+    lede: 'December through February splits Nepal across 8.8 vertical kilometres: freezing 2–5°C frost mornings and crisp alpine sun in Lalitpur, snow dustings on Phulchowki rim, and dense sheetlahar fog holding Janakpur Runway 27 below minimums.',
+    tabWinter: 'Winter · हिउँद 2083',
     tabDashain: 'Dashain · दशैं',
     tabTihar: 'Tihar · तिहार',
     tabChhath: 'Chhath · छठ',
@@ -65,10 +258,11 @@ const COPY = {
     passed: '2083 BS',
   },
   ne: {
-    kicker: 'पर्व · जीवित नेपाली पात्रो २०८३ बि.सं.',
-    titleA: 'घर र आकाशका',
-    titleB: 'पर्वहरू।',
-    lede: 'जनकपुर र ललितपुरमा वर्षको मापन छतको चङ्गा, खुड्किलाको दियो र पोखरीको अर्घ्यले गरिन्छ। तीनवटै पर्व प्रत्यक्ष अनुभव गर्नुहोस्।',
+    kicker: 'हिउँद र पर्व · नेपाल शीतलहर २०८३ बि.सं.',
+    titleA: 'ललितपुर र तराईको',
+    titleB: 'हिउँदे आकाश।',
+    lede: 'मङ्सिर–माघमा ललितपुरमा बिहानको तुषारो र सफा घाम, फुलचोकीमा हल्का हिमपात र जनकपुरमा बाक्लो शीतलहर कुहिरो देखिन्छ।',
+    tabWinter: 'हिउँद · शीतलहर २०८३',
     tabDashain: 'दशैं · १५ दिन',
     tabTihar: 'तिहार · उज्यालो',
     tabChhath: 'छठ · जनकपुर अर्घ्य',
@@ -91,10 +285,11 @@ const COPY = {
     passed: '२०८३ बि.सं.',
   },
   mai: {
-    kicker: 'पाबनि · जीवित नेपाली पतरा २०८३ वि.सं.',
-    titleA: 'गाम आ आकाशक',
-    titleB: 'पाबनि सभ।',
-    lede: 'जनकपुर आ ललितपुर मे बरखक गिनती छत परक गुड्डी, सीढ़ी परक दीया आ पोखरिक अर्घ्य सँ होइत अछि। तीनू पाबनि प्रत्यक्ष अनुभव करू।',
+    kicker: 'शीतलहर आ पाबनि · नेपाल जाड़ २०८३ वि.सं.',
+    titleA: 'ललितपुर आ तराईक',
+    titleB: 'जाड़क मौसम।',
+    lede: 'अगहन सँ माघ धरि ललितपुर मे भोरक तुषार आ साफ रौद, फुलचोकी मे हिमपात आ जनकपुर मे घना शीतलहर कुहेस रहैत अछि।',
+    tabWinter: 'जाड़ · शीतलहर २०८३',
     tabDashain: 'दशमी · १५ दिन',
     tabTihar: 'तिहार · दीयाक इजोत',
     tabChhath: 'छठ · जनकपुर अर्घ्य',
@@ -126,13 +321,15 @@ export default function Festival() {
   const t = COPY[lang] || COPY.en;
 
   const initialTab = useMemo(() => {
+    const s = world.season?.id;
+    if (s === 'hemanta' || s === 'shishir') return 'winter';
     const activeId = world.festivals?.active?.id;
     if (activeId === 'dashain' || activeId === 'tihar' || activeId === 'chhath') return activeId;
-    const next = world.festivals?.upcoming?.find((f) => ['dashain', 'tihar', 'chhath'].includes(f.id) && f.days >= 0);
-    return next ? next.id : 'tihar';
-  }, [world.festivals]);
+    return 'winter';
+  }, [world.festivals, world.season]);
 
   const [tab, setTab] = useState(initialTab);
+  const [winterBand, setWinterBand] = useState(1);
   const [dashainDay, setDashainDay] = useState(10);
   const [blessed, setBlessed] = useState(false);
   const [swingAngle, setSwingAngle] = useState(18);
@@ -220,8 +417,9 @@ export default function Festival() {
           <p className="t-lede">{t.lede}</p>
 
           {/* Pavilion Switcher Tabs */}
-          <div className="fest-tabs" role="tablist" aria-label="Nepal Festival Pavilions">
+          <div className="fest-tabs" role="tablist" aria-label="Nepal Season and Festival Pavilions">
             {[
+              { id: 'winter', label: t.tabWinter || 'Winter · हिउँद', badge: 'DEC–FEB LIVE' },
               { id: 'dashain', label: t.tabDashain, badge: '15 DAYS' },
               { id: 'tihar', label: t.tabTihar, badge: '9 DIYOS' },
               { id: 'chhath', label: t.tabChhath, badge: 'JANAKPUR' },
@@ -247,6 +445,97 @@ export default function Festival() {
             })}
           </div>
         </header>
+
+        {/* ================================================================
+            PAVILION 0: NEPAL WINTER 2083 (Dec 2026 - Feb 2027 Climate + Frost Lab)
+           ================================================================ */}
+        {tab === 'winter' && (() => {
+          const band = WINTER_BANDS[winterBand] || WINTER_BANDS[1];
+          return (
+            <div className="fest-stage fest-stage--winter" data-portal-reveal="">
+              <div className="fest-dashain-grid">
+                {/* Left: 2-Month Elevation Microclimate Analyzer */}
+                <div className="fest-card fest-winter-card">
+                  <div className="fest-card-top">
+                    <span className="t-fig">
+                      <CloudFogIcon size={14} weight="fill" aria-hidden="true" /> DEC 2026 – FEB 2027 · NEPAL WINTER PROFILE
+                    </span>
+                    <span className="fest-sait-pill fest-winter-pill">
+                      {weather ? `${localDigits(weather.temp, lang)}°C LIVE LALITPUR` : '02–19°C VALLEYS'}
+                    </span>
+                  </div>
+
+                  <div className="fest-winter-bands" role="group" aria-label="Select Nepal winter elevation band">
+                    {WINTER_BANDS.map((b, idx) => (
+                      <button
+                        key={b.id}
+                        type="button"
+                        className={`fest-winter-band ${winterBand === idx ? 'is-active' : ''}`}
+                        onClick={() => {
+                          sound.tick();
+                          setWinterBand(idx);
+                        }}
+                      >
+                        <span className="fest-wb-elev">{b.elev}</span>
+                        <b>{b.place}</b>
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="fest-winter-readout" style={{ '--w-tone': band.tone }}>
+                    <span className="fest-wb-tag">{band.tag}</span>
+                    <h3>{band.place}</h3>
+                    <p>{band.sky}</p>
+                    <dl className="fest-winter-metrics">
+                      <div>
+                        <dt>DEC–FEB TEMP</dt>
+                        <dd>{band.temp}</dd>
+                      </div>
+                      <div>
+                        <dt>VISIBILITY / RVR</dt>
+                        <dd>{band.vis}</dd>
+                      </div>
+                      <div>
+                        <dt>DEW / FROST</dt>
+                        <dd>{band.dew}</dd>
+                      </div>
+                      <div>
+                        <dt>SNOW / ICE</dt>
+                        <dd>{band.snow}</dd>
+                      </div>
+                    </dl>
+                  </div>
+
+                  <div className="fest-winter-strip">
+                    {WINTER_TIMELINE.map((m) => (
+                      <div key={m.date} className="fest-ws-item">
+                        <span>{m.date}</span>
+                        <b>{m.label}</b>
+                        <small>{m.place}</small>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Right: Interactive Defrosting Lalitpur Morning Window */}
+                <div className="fest-card fest-winter-card">
+                  <div className="fest-card-top">
+                    <span className="t-fig">
+                      <SnowflakeIcon size={14} weight="fill" aria-hidden="true" /> LALITPUR 06:00 AM FROST GLASS
+                    </span>
+                    <span className="fest-wind-pill">
+                      <WindIcon size={13} aria-hidden="true" /> PHULCHOWKI 2,762M
+                    </span>
+                  </div>
+                  <p className="fest-day-note">
+                    Wipe across the frosted window pane to clear Lalitpur’s 3°C winter morning rime and reveal the snow-dusted southern rim and Himalayan sunrise.
+                  </p>
+                  <FrostWindowPane onWiped={() => { sound.chime?.(); findEgg('festival'); }} />
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* ================================================================
             PAVILION 1: DASHAIN (Navadurga, Growing Jamara, Tika & Kites)

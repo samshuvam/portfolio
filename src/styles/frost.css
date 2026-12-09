@@ -18,17 +18,28 @@
    ========================================================================== */
 
 :root {
-  --frost-surface: rgb(251 250 246 / 0.9);
+  --frost-surface: rgb(250 249 246 / 0.94);
   --frost-edge: rgb(31 52 42 / 0.16);
-  --frost-light: rgb(255 255 255 / 0.55);
-  --frost-shadow: 0 1px 0 rgb(255 255 255 / 0.75) inset, 0 18px 40px -26px rgb(38 46 30 / 0.35), 0 2px 6px -3px rgb(38 46 30 / 0.12);
-  --frost-blur: blur(8px);
+  --frost-light: rgb(255 255 255 / 0.65);
+  --frost-shadow: 0 1px 0 rgb(255 255 255 / 0.8) inset, 0 14px 32px -22px rgb(38 46 30 / 0.28), 0 2px 6px -3px rgb(38 46 30 / 0.1);
+  --frost-blur: none;
 }
 :root[data-theme='night'] {
-  --frost-surface: rgb(19 27 44 / 0.91);
-  --frost-edge: rgb(183 202 228 / 0.18);
-  --frost-light: rgb(209 230 255 / 0.06);
-  --frost-shadow: 0 1px 0 rgb(230 240 255 / 0.07) inset, 0 22px 48px -26px rgb(0 0 0 / 0.75);
+  --frost-surface: rgb(16 23 39 / 0.94);
+  --frost-edge: rgb(183 202 228 / 0.2);
+  --frost-light: rgb(209 230 255 / 0.08);
+  --frost-shadow: 0 1px 0 rgb(230 240 255 / 0.09) inset, 0 18px 40px -22px rgb(0 0 0 / 0.68);
+}
+/* Winter crystalline frost rim on cards during Hemanta & Shishir (Dec-Feb). */
+:root:is([data-season='hemanta'], [data-season='shishir'])[data-theme='day'] {
+  --frost-surface: rgb(247 250 254 / 0.94);
+  --frost-edge: rgb(56 96 142 / 0.2);
+  --frost-light: rgb(235 247 255 / 0.8);
+}
+:root:is([data-season='hemanta'], [data-season='shishir'])[data-theme='night'] {
+  --frost-surface: rgb(13 21 38 / 0.94);
+  --frost-edge: rgb(156 204 255 / 0.22);
+  --frost-light: rgb(188 228 255 / 0.09);
 }
 @media (pointer: coarse), (max-width: 900px) {
   :root {
@@ -79,8 +90,6 @@
   border: 1px solid var(--frost-edge);
   border-radius: var(--radius-card);
   box-shadow: var(--frost-shadow);
-  -webkit-backdrop-filter: var(--frost-blur);
-  backdrop-filter: var(--frost-blur);
 }
 .surface-raised {
   box-shadow: var(--frost-shadow), var(--shadow-lg);
@@ -148,8 +157,6 @@
   background: linear-gradient(150deg, var(--frost-light), transparent 55%), var(--frost-surface);
   border: 1px solid var(--frost-edge);
   box-shadow: var(--frost-shadow);
-  -webkit-backdrop-filter: var(--frost-blur);
-  backdrop-filter: var(--frost-blur);
 }
 :where(.nb-cell, .cabinet-card, .motif-card, .jfact, .now-card, .life-cell, .fest) {
   transition:

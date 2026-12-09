@@ -11,7 +11,7 @@ import './flow-motion.css';
 // beacons above each section head, the MDX directional button hover engine,
 // and the page-wide reveal system.
 
-const SAMPLES = 480;
+const SAMPLES = 180;
 const HOST = '.sec-head, .about-copy, .fin-head, [data-beacon-host]';
 const waypointIndex = new Map(waypoints.map((w, i) => [w.id, i]));
 const pad = (n) => String(n).padStart(2, '0');
@@ -56,12 +56,17 @@ export default function FlowPath() {
     if (!main) return undefined;
     let alive = true;
     let layoutRaf = 0;
+    let layoutTimer = 0;
+    let lastDrawY = -9999;
     let lut = null;
 
     const draw = () => {
       const path = written.current;
       if (!alive || !path || !lut) return;
-      const target = window.scrollY - main.offsetTop + window.innerHeight * 0.55;
+      const sy = window.scrollY;
+      if (Math.abs(sy - lastDrawY) < 2) return;
+      lastDrawY = sy;
+      const target = sy - main.offsetTop + window.innerHeight * 0.55;
       let lo = 0;
       let hi = lut.length - 1;
       while (lo < hi) {
@@ -100,12 +105,14 @@ export default function FlowPath() {
         const hit = samples.find((s) => s.y >= y) || samples[samples.length - 1];
         node.dataset.len = String(hit.len);
       });
+      lastDrawY = -9999;
       draw();
     };
     remeasure.current = measure;
 
     const layout = () => {
       layoutRaf = 0;
+      layoutTimer = 0;
       if (!alive) return;
       setRoute((prev) => {
         const next = buildRoute(main);
@@ -114,7 +121,11 @@ export default function FlowPath() {
       requestAnimationFrame(measure);
     };
     const scheduleLayout = () => {
-      if (!layoutRaf) layoutRaf = requestAnimationFrame(layout);
+      if (layoutTimer || layoutRaf) return;
+      layoutTimer = window.setTimeout(() => {
+        layoutTimer = 0;
+        layoutRaf = requestAnimationFrame(layout);
+      }, 180);
     };
 
     const trigger = ScrollTrigger.create({ trigger: main, start: 'top bottom', end: 'bottom top', onUpdate: draw, onRefresh: scheduleLayout });
@@ -127,6 +138,7 @@ export default function FlowPath() {
     return () => {
       alive = false;
       remeasure.current = null;
+      clearTimeout(layoutTimer);
       cancelAnimationFrame(layoutRaf);
       trigger.kill();
       resize.disconnect();

@@ -76,6 +76,23 @@ function FestivalChip({ world, t, tc, lf }) {
     );
   }
   const next = world.festivals.upcoming.find((f) => f.id !== 'birthday' && f.days > 0 && f.days <= 21);
+  const winterOn = Boolean(world.season?.scene?.winter) || world.season?.id === 'hemanta' || world.season?.id === 'shishir';
+  if (winterOn) {
+    const f = next ? lf(next) : null;
+    return (
+      <p className="hero-chip hero-chip-winter hero-reveal">
+        <span className="hero-winter-dot" aria-hidden="true" />
+        <span>
+          WINTER {localDigits(world.bs.year)} BS · LALITPUR FROST &amp; JKR FOG
+          {f && (
+            <span className="hero-chip-detail">
+              {next.days === 1 ? t('festivalTomorrow', { name: f.name }) : t('festivalIn', { name: f.name, n: localDigits(next.days) })}
+            </span>
+          )}
+        </span>
+      </p>
+    );
+  }
   if (!next) return null;
   const f = lf(next);
   return <p className="hero-chip hero-chip-soft hero-reveal">{next.days === 1 ? t('festivalTomorrow', { name: f.name }) : t('festivalIn', { name: f.name, n: localDigits(next.days) })}</p>;
@@ -240,6 +257,16 @@ export default function Hero() {
                   <MdxCharText text={t('hangar')} />
                 </a>
               </Magnetic>
+              <button
+                type="button"
+                data-btn-hover=""
+                className="btn btn-ghost hero-ghost hero-ask mdx-hover-target"
+                onClick={() => window.dispatchEvent(new CustomEvent('ss-replay-takeoff'))}
+                title="Replay Janakpur Super-Fog ILS CAT IIIB Auto-Takeoff"
+              >
+                <AirplaneInFlightIcon size={17} aria-hidden="true" />
+                <MdxCharText text="CAT IIIB Takeoff" />
+              </button>
               <button
                 type="button"
                 data-btn-hover=""

@@ -54,6 +54,37 @@ export const sound = {
     o.stop(t + 0.1);
   },
 
+  tick() {
+    const c = audio();
+    if (!c) return;
+    const t = c.currentTime;
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(1240, t);
+    o.frequency.exponentialRampToValueAtTime(680, t + 0.032);
+    env(g, t, 0.002, 0.055, 0.035);
+    o.connect(g).connect(master);
+    o.start(t);
+    o.stop(t + 0.05);
+  },
+
+  chime() {
+    const c = audio();
+    if (!c) return;
+    const t = c.currentTime;
+    [659.25, 987.77, 1318.5].forEach((freq, i) => {
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = 'sine';
+      o.frequency.value = freq;
+      env(g, t + i * 0.055, 0.008, 0.06, 0.36);
+      o.connect(g).connect(master);
+      o.start(t + i * 0.055);
+      o.stop(t + i * 0.055 + 0.42);
+    });
+  },
+
   // A Tibetan singing bowl: inharmonic partials with slow beating.
   bowl(pitch = 1) {
     const c = audio();

@@ -750,3 +750,123 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ---- Nepal Unseen: Find of the Day & Rare Deep Cuts Archive ---- */
+
+.nepal-unseen {
+  margin: 2.5rem 0 1.75rem;
+  padding: clamp(1.3rem, 2.8vw, 2.1rem);
+  border-radius: 26px;
+  border: 1px solid var(--frost-edge);
+  background: var(--frost-surface);
+  box-shadow: var(--frost-shadow);
+  display: grid;
+  gap: 1.15rem;
+}
+.nu-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.nu-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  color: var(--accent-fg);
+}
+.nu-title {
+  margin: 0.35rem 0 0;
+  font-size: clamp(1.45rem, 2.6vw, 2.15rem);
+}
+.nu-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.nu-feature {
+  padding: 1.35rem 1.45rem;
+  border-radius: 20px;
+  border: 1px solid color-mix(in oklab, var(--accent) 30%, var(--line));
+  background: linear-gradient(155deg, color-mix(in oklab, var(--accent) 10%, transparent), transparent 62%), var(--bg-2);
+  display: grid;
+  gap: 0.65rem;
+  animation: nu-fade 0.35s var(--ease-out) both;
+}
+@keyframes nu-fade {
+  from { opacity: 0; transform: translateY(8px); }
+}
+.nu-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.75rem;
+  font: 600 0.68rem / 1 var(--font-mono);
+  letter-spacing: 0.08em;
+  color: var(--ink-3);
+}
+.nu-pill {
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.nu-today {
+  padding: 0.24rem 0.58rem;
+  border-radius: 999px;
+  border: 1px solid var(--accent-fg);
+  color: var(--accent-fg);
+}
+.nu-feature h4 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.25rem, 2.2vw, 1.7rem);
+  line-height: 1.18;
+}
+.nu-fact {
+  margin: 0;
+  font-size: 0.96rem;
+  line-height: 1.62;
+  color: var(--ink-2);
+}
+.nu-takeaway {
+  margin: 0;
+  padding-top: 0.6rem;
+  border-top: 1px dashed var(--line-strong);
+  font: 600 0.82rem / 1.45 var(--font-mono);
+  color: var(--accent-fg);
+}
+.nu-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.5rem;
+}
+.nu-mini {
+  text-align: left;
+  padding: 0.6rem 0.75rem;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  display: grid;
+  gap: 0.18rem;
+  transition: border-color 0.2s, transform 0.2s;
+}
+.nu-mini:hover {
+  border-color: var(--accent-fg);
+  transform: translateY(-1px);
+}
+.nu-mini.is-active {
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 12%, var(--surface));
+}
+.nu-mini span {
+  font: 600 0.6rem / 1 var(--font-mono);
+  color: var(--ink-3);
+}
+.nu-mini b {
+  font-size: 0.78rem;
+  line-height: 1.2;
+}

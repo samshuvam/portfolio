@@ -16,9 +16,9 @@ export const profile = {
   domain: 'shuvamsingh.com.np',
   cv: '/CV.pdf',
   links: {
-    github: { label: 'GitHub', handle: 'samshuvam', url: 'https://github.com/samshuvam' },
     x: { label: 'X', handle: '@suvmith', url: 'https://x.com/suvmith' },
-    instagram: { label: 'Instagram', handle: '@sam.shuvam', url: 'https://www.instagram.com/sam.shuvam' },
+    instagram: { label: 'Instagram', handle: '@suvmith', url: 'https://www.instagram.com/suvmith' },
+    orcid: { label: 'ORCID', handle: '0009-0003-1606-4340', url: 'https://orcid.org/0009-0003-1606-4340' },
   },
   cgpa: '8.61',
   ielts: '7.5',

@@ -73,12 +73,18 @@ export default function Journey() {
       if (import.meta.env.DEV) window.__bough = scene;
       setReady(true);
 
+      let stageW = 1;
+      let stageH = 1;
+      let cardHeights = [];
       const size = () => {
         mobile = window.innerWidth < 768;
         scene.mobile = mobile;
         scene.camera.fov = mobile ? 52 : 38;
         const r = stage.current.getBoundingClientRect();
-        scene.resize(r.width, r.height);
+        stageW = r.width || 1;
+        stageH = r.height || 1;
+        scene.resize(stageW, stageH);
+        cardHeights = cardsRef.current.map((el) => el?.firstElementChild?.offsetHeight || 220);
       };
       size();
       const ro = new ResizeObserver(size);
@@ -88,10 +94,9 @@ export default function Journey() {
       const frame = () => {
         if (!reduce) {
           const bounds = track.current.getBoundingClientRect();
-          scene.progress = Math.max(0, Math.min(1, -bounds.top / Math.max(1, bounds.height - stage.current.clientHeight)));
+          scene.progress = Math.max(0, Math.min(1, -bounds.top / Math.max(1, bounds.height - stageH)));
         }
         scene.render();
-        const r = stage.current.getBoundingClientRect();
         let best = Math.round(scene.progress * (journey.length - 1));
         let bestD = Infinity;
         scene.anchors.forEach((a, i) => {
@@ -100,8 +105,8 @@ export default function Journey() {
           if(Math.abs(i-best)<=2){const image=el.querySelector('img');if(image)image.loading='eager';}
           const pt = a.p.clone();
           pt.y += i % 2 === 0 ? 0.25 : -0.25;
-          scene.project(pt, r.width, r.height, pos);
-          const d = Math.abs(pos.x - r.width / 2) / (r.width / 2);
+          scene.project(pt, stageW, stageH, pos);
+          const d = Math.abs(pos.x - stageW / 2) / (stageW / 2);
           if (!mobile && d < bestD) {
             bestD = d;
             best = i;
@@ -110,9 +115,9 @@ export default function Journey() {
           el.style.visibility = vis ? 'visible' : 'hidden';
           if (!vis) return;
           el.style.opacity = mobile ? '1' : String(Math.max(0, 1 - Math.max(0, d - 0.25) * 1.25));
-          const cardHeight = el.firstElementChild.offsetHeight;
-          const y = mobile ? Math.max(132, (r.height-cardHeight)/2+35) : i%2===0 ? Math.max(cardHeight+110,pos.y) : Math.min(r.height-cardHeight-82,pos.y);
-          el.style.transform = `translate3d(${mobile ? r.width/2 : pos.x}px, ${y}px, 0)`;
+          const cardHeight = cardHeights[i] || 220;
+          const y = mobile ? Math.max(132, (stageH-cardHeight)/2+35) : i%2===0 ? Math.max(cardHeight+110,pos.y) : Math.min(stageH-cardHeight-82,pos.y);
+          el.style.transform = `translate3d(${mobile ? stageW/2 : pos.x}px, ${y}px, 0)`;
         });
         setActive((cur) => (cur === best ? cur : best));
       };

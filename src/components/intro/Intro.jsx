@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { AirplaneTiltIcon } from '@phosphor-icons/react';
+import { AirplaneTiltIcon, BroadcastIcon, WarningCircleIcon } from '@phosphor-icons/react';
 import Loader from '../layout/Loader';
 import { gsap, reducedMotion, lockScroll } from '../../lib/motion';
 import { getState, setState, useStore } from '../../lib/store';
 import { findEgg } from '../../lib/eggs';
+import { sound } from '../../lib/sound';
 import { getWorld, formatNptClock24 } from '../../lib/world';
 import { getWeather, useWeather } from '../../lib/weather';
 import { skyColors, rgbToCss } from '../hero/sky';
@@ -13,20 +14,20 @@ import dict from '../../i18n/ui/intro';
 import './intro.css';
 import { createWakeReveal } from './WakeReveal';
 
-// The opening scene. First visit in a session: Flight SUV-1478 lines up on
-// runway 27 at Janakpur and takes off (Three.js, src/three/TakeoffScene.js),
-// then the overlay dissolves into the hero and the page's own plane flies in
-// behind the name. Return visits and reduced motion: a calm one second
-// "Boarding" fade. No WebGL: the classic boarding loader.
+// Opening scene: Flight SUV-1478 lines up on runway 27 at Janakpur (JKR/VNJP).
+// In Nepal winter (Hemanta/Shishir, Dec-Feb) or live fog, dense Terai sheetlahar
+// super-fog drops RVR to 75 m and holds takeoff until the pilot engages
+// ILS CAT IIIB Zero-Visibility Auto-Takeoff (or auto-arm completes), punching
+// cleanly through the inversion layer into crisp Himalayan skies.
 
 const SEEN_KEY = 'ss-takeoff';
-// Must match TIMELINE in TakeoffScene.js (kept here so the overlay UI can
-// render before the heavy module arrives).
 const ATC_AT = [0.4, 2.5, 4.3];
-const TYPE_CPS = 44;
-const SCENE_WAIT_MS = 5000; // give up on the cinematic if Three.js is this slow
-const HARD_CAP_MS = 15000; // the page always opens by then
-const WAKE_SECONDS = 3.6; // the cloud corridor handoff into the hero
+const FOG_HOLD_AT = 2.68;
+const AUTO_ARM_SECONDS = 6;
+const TYPE_CPS = 46;
+const SCENE_WAIT_MS = 5500;
+const HARD_CAP_MS = 28000;
+const WAKE_SECONDS = 3.2;
 
 const devParam = (name) => {
   if (!import.meta.env.DEV) return null;
@@ -44,9 +45,17 @@ function initialMode() {
   try {
     if (sessionStorage.getItem(SEEN_KEY) === '1') return 'calm';
   } catch {
-    /* storage blocked: play it */
+    /* storage blocked */
   }
   return 'cinema';
+}
+
+function isWinterFogCondition(world, weather) {
+  if (devParam('weather') === 'clear') return false;
+  if (devParam('weather') === 'fog') return true;
+  if (weather?.kind === 'fog') return true;
+  const s = world?.season;
+  return Boolean(s?.scene?.winter) || s?.id === 'hemanta' || s?.id === 'shishir';
 }
 
 function handoff() {
@@ -56,12 +65,11 @@ function handoff() {
   lockScroll(false, 'intro');
 }
 
-// Dev only: ?weather=clear|fog|rain|storm previews the scene in other weather.
 const devWeather = () => {
   const kind = devParam('weather');
   if (!kind) return null;
   const wet = kind === 'rain' || kind === 'storm' || kind === 'drizzle';
-  return { kind, label: kind, temp: 24, cloud: kind === 'clear' ? 0.05 : wet || kind === 'cloudy' ? 0.85 : 0.4, wind: 9 };
+  return { kind, label: kind, temp: kind === 'fog' ? 7 : 20, cloud: kind === 'clear' ? 0.05 : wet || kind === 'cloudy' ? 0.85 : 0.4, wind: 6 };
 };
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -75,6 +83,11 @@ function skyGradient() {
 export default function Intro() {
   const [mode, setMode] = useState(initialMode);
   const [gone, setGone] = useState(false);
+  const [runKey, setRunKey] = useState(0);
+  const [fogHold, setFogHold] = useState(false);
+  const [cat3Engaged, setCat3Engaged] = useState(false);
+  const [autoArmLeft, setAutoArmLeft] = useState(AUTO_ARM_SECONDS);
+
   const t = useT(dict);
   const weather = useWeather();
   const loaded = useStore((s) => s.loaded);
@@ -89,41 +102,91 @@ export default function Intro() {
   const subRef = useRef(null);
   const liveRef = useRef(null);
   const dialRef = useRef(null);
+  const hudPitchRef = useRef(null);
+  const hudRvrRef = useRef(null);
   const skipRef = useRef(() => {});
+  const engageRef = useRef(() => {});
   const [bg] = useState(skyGradient);
 
-  // Radio lines, refreshed on every render so language or weather changes
-  // reach the running animation.
+  // Allow any button on the site to replay the Janakpur Super-Fog CAT IIIB takeoff!
+  useEffect(() => {
+    const onReplay = () => {
+      setFogHold(false);
+      setCat3Engaged(false);
+      setAutoArmLeft(AUTO_ARM_SECONDS);
+      setGone(false);
+      setMode('cinema');
+      setRunKey((k) => k + 1);
+    };
+    window.addEventListener('ss-replay-takeoff', onReplay);
+    return () => window.removeEventListener('ss-replay-takeoff', onReplay);
+  }, []);
+
   const knots = weather && weather.wind >= 6 ? Math.round(weather.wind / 1.852) : 0;
   const wind = knots ? t('windKnots', { n: knots }) : t('windCalm');
   const windSub = knots ? t('windKnotsSub', { n: localDigits(knots) }) : t('windCalmSub');
-  const radio = [
+
+  const normalRadio = [
     { who: `JANAKPUR ${t('tower').toUpperCase()}`, text: t('atcClear', { wind }), sub: t('subClear', { wind: windSub }) },
     { who: 'SUV-1478', text: t('atcReadback'), sub: t('subReadback') },
     { who: t('cabin').toUpperCase(), text: t('cabinLine'), sub: t('subCabin') },
   ];
-  const lines = useRef(radio);
+  const fogRadio = [
+    { who: `JANAKPUR ${t('tower').toUpperCase()}`, text: t('fogDelay'), sub: t('subFogDelay') },
+    { who: 'SUV-1478', text: t('fogRequest'), sub: t('subFogRequest') },
+    { who: `JANAKPUR ${t('tower').toUpperCase()}`, text: t('cat3Clear'), sub: t('subCat3Clear') },
+    { who: 'SUV-1478 · ILS CAT IIIB', text: t('cat3Auto'), sub: t('subCat3Auto') },
+  ];
+  const lines = useRef({ normal: normalRadio, fog: fogRadio });
   useEffect(() => {
-    lines.current = radio;
+    lines.current = { normal: normalRadio, fog: fogRadio };
   });
+
+  // Auto-arm countdown while holding in Janakpur super-fog so passive visitors are never stuck.
+  useEffect(() => {
+    if (!fogHold || cat3Engaged) return undefined;
+    setAutoArmLeft(AUTO_ARM_SECONDS);
+    let left = AUTO_ARM_SECONDS;
+    const iv = window.setInterval(() => {
+      left -= 1;
+      setAutoArmLeft(Math.max(0, left));
+      if (left <= 0) {
+        clearInterval(iv);
+        engageRef.current();
+      }
+    }, 1000);
+    return () => clearInterval(iv);
+  }, [fogHold, cat3Engaged]);
 
   // ---- cinematic -------------------------------------------------------------
   useEffect(() => {
-    if (mode !== 'cinema') return undefined;
+    if (mode !== 'cinema' || gone) return undefined;
     let alive = true;
     let finished = false;
     let scene = null;
     let raf = 0;
     let time = 0;
+    let clock = 0;
     let last = 0;
     let fontsReady = false;
     let lineIdx = -1;
+    let lineStartClock = 0;
     let removeTimer = 0;
     let shown = '';
     const tweens = [];
     const freeze = devParam('freeze');
     const frozen = freeze !== null && !Number.isNaN(parseFloat(freeze)) ? parseFloat(freeze) : null;
     const progress = { scene: false, fonts: false };
+
+    const worldSnap = getWorld();
+    const wxSnap = devWeather() ?? getWeather();
+    const superFog = isWinterFogCondition(worldSnap, wxSnap);
+    let holding = false;
+    let cat3 = false;
+    let cat3AtClock = -1;
+
+    setFogHold(false);
+    setCat3Engaged(false);
 
     try {
       sessionStorage.setItem(SEEN_KEY, '1');
@@ -139,7 +202,7 @@ export default function Intro() {
       if (barRef.current) barRef.current.style.transform = `scaleX(${pct / 100})`;
       if (pctRef.current) pctRef.current.textContent = `${localDigits(pct)}%`;
       loadRef.current?.setAttribute('aria-valuenow', String(pct));
-      if (pct >= 100 && loadRef.current) tweens.push(gsap.to(loadRef.current, { autoAlpha: 0, duration: 0.6, delay: 0.4 }));
+      if (pct >= 100 && loadRef.current) tweens.push(gsap.to(loadRef.current, { autoAlpha: 0, duration: 0.5, delay: 0.35 }));
     };
     paintProgress();
 
@@ -165,7 +228,11 @@ export default function Intro() {
       finished = true;
       clearTimeout(slowTimer);
       clearTimeout(hardTimer);
-      if (!skipped) findEgg('takeoff');
+      setFogHold(false);
+      if (!skipped) {
+        findEgg('takeoff');
+        if (superFog && cat3) findEgg('cat3b');
+      }
       const el = root.current;
       if (!el) {
         handoff();
@@ -185,10 +252,6 @@ export default function Intro() {
         handoff();
         tweens.push(gsap.to(el, { autoAlpha: 0, duration: dur, onComplete: remove }));
       } else {
-        // The handoff: the camera climbs into the cloud deck, then the
-        // departing aircraft (the page's own plane, drawn by PlaneLayer) tears
-        // a corridor through it onto the live hero. The page is unlocked as
-        // soon as the cloud starts to part, so nobody waits on the effect.
         dur = WAKE_SECONDS;
         setState({ loaded: true, intro: 'clearing' });
         el.classList.add('is-handoff');
@@ -207,7 +270,7 @@ export default function Intro() {
               const p = state.p;
               wake.draw(Math.max(0, Math.min(1, (p - 0.18) / 0.82)));
               if (p < 0.18) wakeCanvas.style.opacity = String(Math.min(1, p / 0.1));
-              if (!unlocked && p >= 0.3) {
+              if (!unlocked && p >= 0.28) {
                 unlocked = true;
                 lockScroll(false, 'intro');
               }
@@ -228,15 +291,23 @@ export default function Intro() {
           }),
         );
         tweens.push(gsap.to(el, { autoAlpha: 0, duration: 0.5, delay: dur - 0.5, ease: 'power2.in' }));
-        if (canvasRef.current) tweens.push(gsap.to(canvasRef.current, { opacity: 0, filter: 'blur(10px)', duration: 0.45, delay: 0.25, ease: 'power1.inOut' }));
+        if (canvasRef.current) tweens.push(gsap.to(canvasRef.current, { opacity: 0, filter: 'blur(8px)', duration: 0.45, delay: 0.22, ease: 'power1.inOut' }));
       }
-      // gsap runs on requestAnimationFrame, which a background tab pauses:
-      // make sure the overlay still leaves.
       removeTimer = setTimeout(remove, dur * 1000 + 600);
     };
-    skipRef.current = () => finish(true);
 
-    // A held frame (dev ?freeze=) waits for the scene however slow it is.
+    skipRef.current = () => finish(true);
+    engageRef.current = () => {
+      if (cat3 || finished) return;
+      cat3 = true;
+      holding = false;
+      cat3AtClock = clock;
+      setFogHold(false);
+      setCat3Engaged(true);
+      sound.chime?.();
+      sound.whoosh?.(0.7);
+    };
+
     const slowTimer =
       frozen === null
         ? setTimeout(() => {
@@ -247,6 +318,10 @@ export default function Intro() {
 
     const onKey = (e) => {
       if (e.key === 'Escape') finish(true);
+      else if (holding && (e.key === ' ' || e.key === 'Enter')) {
+        e.preventDefault();
+        engageRef.current();
+      }
     };
     window.addEventListener('keydown', onKey);
 
@@ -256,12 +331,26 @@ export default function Intro() {
     };
     window.addEventListener('resize', size);
 
-    const updateRadio = (tt) => {
+    const updateRadio = (tt, cc) => {
       let idx = -1;
-      for (let i = 0; i < ATC_AT.length; i++) if (tt >= ATC_AT[i]) idx = i;
-      const line = lines.current[idx];
+      let activeLines = lines.current.normal;
+      if (superFog) {
+        activeLines = lines.current.fog;
+        if (cat3) {
+          idx = cc - cat3AtClock >= 2.15 ? 3 : 2;
+        } else if (cc >= 1.75) {
+          idx = 1;
+        } else if (cc >= 0.25) {
+          idx = 0;
+        }
+      } else {
+        for (let i = 0; i < ATC_AT.length; i++) if (tt >= ATC_AT[i]) idx = i;
+      }
+
+      const line = activeLines[idx];
       if (idx !== lineIdx) {
         lineIdx = idx;
+        lineStartClock = superFog ? cc : ATC_AT[idx] ?? cc;
         shown = '';
         if (whoRef.current) whoRef.current.textContent = line ? line.who : '';
         if (subRef.current) {
@@ -272,7 +361,8 @@ export default function Intro() {
         root.current?.querySelector('.intro-radio')?.classList.toggle('is-on', !!line);
       }
       if (!line) return;
-      const n = Math.max(0, Math.floor((tt - ATC_AT[idx]) * TYPE_CPS));
+      const elapsed = superFog ? cc - lineStartClock : tt - ATC_AT[idx];
+      const n = Math.max(0, Math.floor(elapsed * TYPE_CPS));
       const text = line.text.slice(0, n);
       if (text !== shown && lineRef.current) {
         shown = text;
@@ -281,9 +371,7 @@ export default function Intro() {
       if (n >= line.text.length && subRef.current && !subRef.current.classList.contains('is-on')) subRef.current.classList.add('is-on');
     };
 
-    // The instrument readout: ground speed, altitude and heading, written
-    // straight into the DOM only when a number changes.
-    const dialShown = { kt: -1, ft: -1, hdg: -1, gear: -1 };
+    const dialShown = { kt: -1, ft: -1, hdg: -1, gear: -1, rvr: '' };
     const updateDial = (tt) => {
       const d = scene?.telemetry?.(tt);
       const el = dialRef.current;
@@ -293,6 +381,15 @@ export default function Intro() {
         dialShown[key] = d[key];
         const out = el.querySelector(`[data-v="${key}"]`);
         if (out) out.textContent = localDigits(key === 'hdg' ? String(d[key]).padStart(3, '0') : String(d[key]));
+      }
+      if (d.rvr && d.rvr !== dialShown.rvr) {
+        dialShown.rvr = d.rvr;
+        const rvrOut = el.querySelector('[data-v="rvr"]');
+        if (rvrOut) rvrOut.textContent = d.rvr;
+        if (hudRvrRef.current) hudRvrRef.current.textContent = d.rvr;
+      }
+      if (hudPitchRef.current && typeof d.pitchDeg === 'number') {
+        hudPitchRef.current.style.transform = `translateY(${(d.pitchDeg * 3.4).toFixed(1)}px)`;
       }
       const gear = d.gear > 0.98 ? 'down' : d.gear < 0.02 ? 'up' : 'moving';
       if (gear !== dialShown.gear) {
@@ -305,10 +402,23 @@ export default function Intro() {
       raf = requestAnimationFrame(loop);
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
       last = now;
-      time = frozen ?? time + dt;
+      clock += dt;
+
+      if (frozen !== null) {
+        time = frozen;
+      } else if (superFog && !cat3 && time >= FOG_HOLD_AT) {
+        time = FOG_HOLD_AT;
+        if (!holding) {
+          holding = true;
+          setFogHold(true);
+        }
+      } else {
+        time += dt;
+      }
+
       if (!scene) return;
-      scene.frame(time, dt);
-      updateRadio(time);
+      scene.frame(time, dt, { clock, holding, cat3 });
+      updateRadio(time, clock);
       updateDial(time);
       if (!finished && frozen === null && time >= scene.timeline.dissolve && fontsReady) finish(false);
     };
@@ -319,20 +429,20 @@ export default function Intro() {
       .then(async (mod) => {
         await (await import('../../three/airliner.js')).preloadAirliner();
         if (!alive || finished) return;
-        const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#214b39';
+        const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#285b86';
         try {
           const s = mod.createTakeoffScene({
             canvas: canvasRef.current,
             accent,
-            world: getWorld(),
-            weather: devWeather() ?? getWeather(),
-            kites: getWorld()?.festivals?.active?.mode === 'kites',
+            world: worldSnap,
+            weather: wxSnap,
+            kites: worldSnap?.festivals?.active?.mode === 'kites',
+            superFog,
             mobile,
             onContextLost: () => finish(true),
           });
           scene = { ...s, timeline: mod.TIMELINE };
         } catch {
-          // No WebGL here: the classic boarding loader takes over.
           clearTimeout(slowTimer);
           clearTimeout(hardTimer);
           finished = true;
@@ -366,27 +476,28 @@ export default function Intro() {
       stop();
       planeBus.introSweep = null;
       skipRef.current = () => {};
+      engageRef.current = () => {};
       if (!finished) {
         lockScroll(false, 'intro');
         showPlane('intro');
       }
     };
-  }, [mode]);
+  }, [mode, gone, runKey]);
 
   // ---- calm: return visits and reduced motion --------------------------------
   useEffect(() => {
-    if (mode !== 'calm') return undefined;
+    if (mode !== 'calm' || gone) return undefined;
     let alive = true;
     let tween = null;
     setState({ intro: 'playing' });
     hidePlane('intro');
     lockScroll(true, 'intro');
     const fonts = document.fonts?.ready ?? Promise.resolve();
-    Promise.race([Promise.all([fonts, wait(550)]), wait(1400)]).then(() => {
+    Promise.race([Promise.all([fonts, wait(420)]), wait(1100)]).then(() => {
       if (!alive) return;
       handoff();
       if (!root.current) return setGone(true);
-      tween = gsap.to(root.current, { autoAlpha: 0, duration: 0.45, ease: 'power1.out', onComplete: () => alive && setGone(true) });
+      tween = gsap.to(root.current, { autoAlpha: 0, duration: 0.4, ease: 'power1.out', onComplete: () => alive && setGone(true) });
     });
     return () => {
       alive = false;
@@ -396,9 +507,9 @@ export default function Intro() {
         showPlane('intro');
       }
     };
-  }, [mode]);
+  }, [mode, gone]);
 
-  // ---- fallback: the boarding loader decides when the page is ready ----------
+  // ---- fallback --------------------------------------------------------------
   useEffect(() => {
     if (mode !== 'fallback') return;
     lockScroll(false, 'intro');
@@ -429,10 +540,71 @@ export default function Intro() {
   const clock = formatNptClock24(getWorld()?.date ?? new Date());
 
   return (
-    <div ref={root} className="intro intro-cinema" style={{ background: bg }} role="region" aria-label={t('region')}>
+    <div
+      ref={root}
+      className={`intro intro-cinema ${fogHold ? 'is-fog-hold' : ''} ${cat3Engaged ? 'is-cat3' : ''}`}
+      style={{ background: bg }}
+      role="region"
+      aria-label={t('region')}
+    >
       <canvas ref={canvasRef} className="intro-canvas" aria-hidden="true" />
       <div className="intro-scrim" aria-hidden="true" />
       <canvas className="intro-wake" aria-hidden="true" />
+
+      {/* ILS CAT IIIB Translucent Cockpit HUD Overlay */}
+      {cat3Engaged && (
+        <div className="intro-hud" aria-hidden="true">
+          <div className="intro-hud-fma">
+            <span className="is-hot">FLX / TOGA</span>
+            <span>ILS CAT IIIB</span>
+            <span className="is-hot">LOC ◆ LOCKED</span>
+            <span>
+              RVR <b ref={hudRvrRef}>75m</b>
+            </span>
+          </div>
+          <div className="intro-hud-reticle">
+            <div className="intro-hud-ladder" ref={hudPitchRef}>
+              <span>+15°</span>
+              <span>+10°</span>
+              <span>+05°</span>
+              <i className="intro-hud-horizon" />
+            </div>
+            <div className="intro-hud-bore" />
+            <div className="intro-hud-loc">
+              <i />
+              <b />
+              <i />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Interactive Janakpur Super-Fog Hold Prompt */}
+      {fogHold && !cat3Engaged && (
+        <div className="intro-fog-prompt" role="alertdialog" aria-labelledby="fog-prompt-title">
+          <p className="intro-fog-alert">
+            <WarningCircleIcon size={15} weight="fill" aria-hidden="true" />
+            <span>{t('fogBanner')}</span>
+          </p>
+          <h2 id="fog-prompt-title" className="intro-fog-title">
+            {t('fogPromptTitle')}
+          </h2>
+          <p className="intro-fog-body">{t('fogPromptBody')}</p>
+          <div className="intro-fog-actions">
+            <button type="button" className="intro-cat3-btn" onClick={() => engageRef.current()} autoFocus>
+              <BroadcastIcon size={18} weight="bold" aria-hidden="true" />
+              <span>{t('cat3Btn')}</span>
+              <kbd aria-hidden="true">Space</kbd>
+            </button>
+            <span className="intro-fog-auto">
+              {t('cat3AutoArm', { s: localDigits(autoArmLeft) })}
+            </span>
+          </div>
+          <span className="intro-fog-meter" aria-hidden="true">
+            <i style={{ transform: `scaleX(${autoArmLeft / AUTO_ARM_SECONDS})` }} />
+          </span>
+        </div>
+      )}
 
       <header className="intro-strip">
         <p className="intro-flight">
@@ -440,15 +612,12 @@ export default function Intro() {
           <span className="intro-tirhuta font-tirhuta" aria-hidden="true">
             {'\u{114AC}\u{114B3}\u{114A6}\u{114A7}\u{114C2}'}
           </span>
+          {cat3Engaged && <span className="intro-cat3-badge">CAT IIIB AUTO</span>}
         </p>
         <p className="intro-meta">
           <span>JKR / VNJP</span>
-          <span>
-            {t('runway')} 27
-          </span>
-          <span>
-            {t('elevation')} 78 m / 256 ft
-          </span>
+          <span>{t('runway')} 27</span>
+          <span>{t('elevation')} 78 m / 256 ft</span>
         </p>
         <p className="intro-meta intro-meta-soft">
           <span>{t('airport')}</span>
@@ -470,8 +639,13 @@ export default function Intro() {
           </p>
           <p>
             <span>HDG</span>
-            <b data-v="hdg">180</b>
+            <b data-v="hdg">270</b>
             <small>°</small>
+          </p>
+          <p>
+            <span>RVR</span>
+            <b data-v="rvr">75m</b>
+            <small>VIS</small>
           </p>
           <p className="intro-dial-gear">
             <span>{t('gear')}</span>

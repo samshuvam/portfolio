@@ -7,7 +7,6 @@ import {
   CopyIcon,
   DownloadSimpleIcon,
   EnvelopeSimpleIcon,
-  GithubLogoIcon,
   InstagramLogoIcon,
   PaperPlaneTiltIcon,
   PhoneIcon,
@@ -22,6 +21,7 @@ import { sound } from '../../lib/sound';
 import { sendMessage as send } from '../../lib/relay';
 import { MdxArrow, MdxCharText } from '../ui/MdxButton';
 import Phone from '../phone/Phone';
+import OrcidIcon from '../ui/OrcidIcon';
 import './contact.css';
 
 const SEAT_PRESETS = [
@@ -446,13 +446,6 @@ export default function Contact() {
                   <b>WhatsApp</b> <L text={'Message me'} />
                 </span>
               </a>
-              <a className="channel" href={profile.links.github.url} target="_blank" rel="noopener noreferrer">
-                <GithubLogoIcon size={20} weight="duotone" />
-                <span>
-                  <b>GitHub</b>
-                  {profile.links.github.handle}
-                </span>
-              </a>
               <a className="channel" href={profile.links.x.url} target="_blank" rel="noopener noreferrer">
                 <XLogoIcon size={20} weight="duotone" />
                 <span>
@@ -465,6 +458,13 @@ export default function Contact() {
                 <span>
                   <b>Instagram</b>
                   {profile.links.instagram.handle}
+                </span>
+              </a>
+              <a className="channel" href={profile.links.orcid.url} target="_blank" rel="noopener noreferrer">
+                <OrcidIcon size={20} />
+                <span>
+                  <b>ORCID</b>
+                  {profile.links.orcid.handle}
                 </span>
               </a>
               <a className="channel channel-cv" href={profile.cv} target="_blank" rel="noopener noreferrer">

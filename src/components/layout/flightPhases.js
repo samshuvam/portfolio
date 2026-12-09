@@ -8,7 +8,7 @@ import { waypoints } from '../../data/waypoints.js';
 export const PHASES = [
   { n: 1, code: 'GATE', ids: ['top'] },
   { n: 2, code: 'CLB', ids: ['about', 'festival'] },
-  { n: 3, code: 'CRZ', ids: ['work', 'lab', 'arcade', 'papers'] },
+  { n: 3, code: 'CRZ', ids: ['work', 'lab', 'world-model', 'arcade', 'papers'] },
   { n: 4, code: 'SYS', ids: ['logbook', 'hangar'] },
   { n: 5, code: 'VIEW', ids: ['journey', 'home', 'kanya'] },
   { n: 6, code: 'DES', ids: ['life', 'frames', 'wow', 'now'] },

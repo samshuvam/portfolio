@@ -44,7 +44,7 @@ export default function DepartureBoard() {
     { time: c('NOW'), flight: 'SUV-1478', to: c('YOUR INBOX'), status: c('BOARDING'), hot: true },
     ...fest.map((f) => ({ time: fmt(f.peak), flight: code(f.name, f.peak), to: loc(f).name, status: status(f) })),
     bday ? { time: fmt(bday.peak), flight: 'SS0425', to: c('BIRTHDAY'), status: status(bday) } : null,
-    { time: c('DAILY'), flight: 'MO0001', to: c('MOMO SHOP'), status: c('DELAYED') },
+    { time: c('2027'), flight: 'WM2027', to: c('4D WORLD MPHIL'), status: c('APPLYING') },
     { time: c('SOON'), flight: 'EV0216', to: c('UAM CORRIDORS'), status: c('IN RESEARCH') },
   ].filter(Boolean);
 

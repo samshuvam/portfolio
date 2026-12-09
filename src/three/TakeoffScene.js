@@ -115,12 +115,12 @@ function fieldsTexture(season) {
   const tones = FIELD_TONES[season] || FIELD_TONES.sharad;
   const rand = rng(2504);
   return canvasTex(
-    1024,
-    1024,
+    512,
+    512,
     (g, w, h) => {
       g.fillStyle = tones[0];
       g.fillRect(0, 0, w, h);
-      const cell = 64;
+      const cell = 32;
       for (let y = 0; y < h; y += cell) {
         let x = 0;
         while (x < w) {
@@ -128,31 +128,28 @@ function fieldsTexture(season) {
           const cw = Math.min(pw, w - x);
           g.fillStyle = tones[Math.floor(rand() * tones.length)];
           g.fillRect(x, y, cw, cell);
-          // crop rows, in the plot's own direction
           g.fillStyle = 'rgba(0,0,0,0.06)';
-          if (rand() > 0.5) for (let k = 3; k < cell; k += 6) g.fillRect(x, y + k, cw, 2);
-          else for (let k = 3; k < cw; k += 6) g.fillRect(x + k, y, 2, cell);
+          if (rand() > 0.5) for (let k = 2; k < cell; k += 4) g.fillRect(x, y + k, cw, 1);
+          else for (let k = 2; k < cw; k += 4) g.fillRect(x + k, y, 1, cell);
           x += pw;
         }
       }
-      // speckle, so the plots read as crops and soil rather than paint
       const img = g.getImageData(0, 0, w, h);
       const d = img.data;
       for (let i = 0; i < d.length; i += 4) {
-        const n = (rand() - 0.5) * 26;
+        const n = (rand() - 0.5) * 24;
         d[i] += n;
         d[i + 1] += n;
         d[i + 2] += n * 0.7;
       }
       g.putImageData(img, 0, 0);
-      // bunds between plots, and a few ponds and village paths
       g.fillStyle = 'rgba(214,200,160,0.42)';
-      for (let y = 0; y < h; y += cell) g.fillRect(0, y, w, 3);
-      for (let i = 0; i < 120; i++) g.fillRect(Math.floor(rand() * 16) * cell, Math.floor(rand() * 16) * cell, 3, cell);
+      for (let y = 0; y < h; y += cell) g.fillRect(0, y, w, 2);
+      for (let i = 0; i < 80; i++) g.fillRect(Math.floor(rand() * 16) * cell, Math.floor(rand() * 16) * cell, 2, cell);
       g.fillStyle = 'rgba(70,96,110,0.55)';
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 5; i++) {
         g.beginPath();
-        g.ellipse(rand() * w, rand() * h, 10 + rand() * 18, 7 + rand() * 12, rand() * 3, 0, Math.PI * 2);
+        g.ellipse(rand() * w, rand() * h, 6 + rand() * 10, 4 + rand() * 7, rand() * 3, 0, Math.PI * 2);
         g.fill();
       }
     },
@@ -164,26 +161,26 @@ function fieldsTexture(season) {
 function grassTexture(base) {
   const rand = rng(31);
   return canvasTex(
-    512,
-    512,
+    256,
+    256,
     (g, w, h) => {
       g.fillStyle = base;
       g.fillRect(0, 0, w, h);
-      for (let x = 0; x < w; x += 64) {
-        g.fillStyle = (x / 64) % 2 ? 'rgba(255,255,230,0.025)' : 'rgba(0,30,0,0.025)';
-        g.fillRect(x, 0, 64, h);
+      for (let x = 0; x < w; x += 32) {
+        g.fillStyle = (x / 32) % 2 ? 'rgba(255,255,230,0.025)' : 'rgba(0,30,0,0.025)';
+        g.fillRect(x, 0, 32, h);
       }
       const img = g.getImageData(0, 0, w, h);
       const d = img.data;
       for (let i = 0; i < d.length; i += 4) {
-        const n = (rand() - 0.5) * 22;
+        const n = (rand() - 0.5) * 20;
         d[i] += n * 0.8;
         d[i + 1] += n;
         d[i + 2] += n * 0.5;
       }
       g.putImageData(img, 0, 0);
       g.fillStyle = 'rgba(120,96,50,0.18)';
-      for (let i = 0; i < 90; i++) g.fillRect(rand() * w, rand() * h, 2 + rand() * 6, 1 + rand() * 3);
+      for (let i = 0; i < 50; i++) g.fillRect(rand() * w, rand() * h, 2 + rand() * 4, 1 + rand() * 2);
     },
     { repeat: [24, 4] },
   );
@@ -194,45 +191,30 @@ function grassTexture(base) {
 function asphaltTexture() {
   const rand = rng(909);
   return canvasTex(
-    256,
-    1024,
+    128,
+    512,
     (g, w, h) => {
       g.fillStyle = '#44474c';
       g.fillRect(0, 0, w, h);
       const img = g.getImageData(0, 0, w, h);
       const d = img.data;
       for (let i = 0; i < d.length; i += 4) {
-        const n = (rand() - 0.5) * 34;
+        const n = (rand() - 0.5) * 30;
         d[i] += n;
         d[i + 1] += n;
         d[i + 2] += n;
       }
       g.putImageData(img, 0, 0);
-      // wheel tracks either side of the centreline (main gear at about 5 m)
       for (const cx of [w * 0.33, w * 0.67]) {
-        const grad = g.createLinearGradient(cx - 30, 0, cx + 30, 0);
+        const grad = g.createLinearGradient(cx - 15, 0, cx + 15, 0);
         grad.addColorStop(0, 'rgba(20,20,22,0)');
         grad.addColorStop(0.5, 'rgba(20,20,22,0.28)');
         grad.addColorStop(1, 'rgba(20,20,22,0)');
         g.fillStyle = grad;
-        g.fillRect(cx - 30, 0, 60, h);
+        g.fillRect(cx - 15, 0, 30, h);
       }
       g.fillStyle = 'rgba(160,160,150,0.08)';
-      for (let i = 0; i < 7; i++) g.fillRect(rand() * w * 0.8, rand() * h, 20 + rand() * 50, 30 + rand() * 90);
-      g.strokeStyle = 'rgba(15,15,15,0.35)';
-      g.lineWidth = 1;
-      for (let i = 0; i < 14; i++) {
-        g.beginPath();
-        let x = rand() * w;
-        let y = rand() * h;
-        g.moveTo(x, y);
-        for (let k = 0; k < 6; k++) {
-          x += (rand() - 0.5) * 22;
-          y += rand() * 24;
-          g.lineTo(x, y);
-        }
-        g.stroke();
-      }
+      for (let i = 0; i < 5; i++) g.fillRect(rand() * w * 0.8, rand() * h, 10 + rand() * 25, 18 + rand() * 48);
     },
     { repeat: [1, 1] },
   );
@@ -517,10 +499,10 @@ function buildPath() {
 
 // ---- scene ------------------------------------------------------------------
 
-export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather, mobile = false, kites = false, onContextLost } = {}) {
+export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather, mobile = false, kites = false, superFog = false, onContextLost } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
   if (!renderer.getContext()) throw new Error('No WebGL');
-  const dprCap = mobile ? 1.5 : 2;
+  const dprCap = mobile ? 1.25 : 1.5;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -559,9 +541,13 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
   const overcast = kind === 'cloudy' || wet ? Math.max(0.55, weather?.cloud ?? 0.6) : (weather?.cloud ?? 0.2) * 0.4;
 
   const horizonC = srgb(sky.horizon);
-  scene.background = horizonC.clone();
-  const fogFar = kind === 'fog' ? 900 : wet ? 2200 : 4600 - (season?.scene?.haze ?? 0.1) * 1400;
-  scene.fog = new THREE.Fog(horizonC.clone(), kind === 'fog' ? 40 : 320, fogFar);
+  const winterFogRgb = day > 0.35 ? [214, 226, 236] : [26, 38, 56];
+  const fogC = superFog ? srgb(winterFogRgb) : horizonC.clone();
+  scene.background = fogC.clone();
+  const baseFogNear = superFog ? 12 : kind === 'fog' ? 40 : 320;
+  const fogFar = superFog ? 190 : kind === 'fog' ? 900 : wet ? 2200 : 4600 - (season?.scene?.haze ?? 0.1) * 1400;
+  scene.fog = new THREE.Fog(fogC.clone(), baseFogNear, fogFar);
+  let cat3Active = false;
 
   const hemi = new THREE.HemisphereLight(srgb(mix(sky.mid, [255, 255, 255], 0.25)), srgb(mix([92, 84, 60], sky.horizon, 0.2)), lerp(0.55, 1.5, day));
   scene.add(hemi);
@@ -917,13 +903,19 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
     ls.push(size);
   };
   for (let x = -HALF_LEN; x <= HALF_LEN + 0.1; x += 60) {
-    addLight(x, 0.6, HALF_W + 1.5, '#fff1c8', 3.2);
-    addLight(x, 0.6, -HALF_W - 1.5, '#fff1c8', 3.2);
+    addLight(x, 0.6, HALF_W + 1.5, '#fff1c8', superFog ? 4.4 : 3.2);
+    addLight(x, 0.6, -HALF_W - 1.5, '#fff1c8', superFog ? 4.4 : 3.2);
+  }
+  // ICAO CAT IIIB high-intensity runway centreline lights (white -> alternating red/white -> red final 300m)
+  for (let x = HALF_LEN - 20; x >= -HALF_LEN + 20; x -= 25) {
+    const distFromEnd = x - -HALF_LEN;
+    const colHex = distFromEnd < 260 ? '#ff3b30' : distFromEnd < 520 && Math.floor(x / 25) % 2 === 0 ? '#ff5442' : '#96ffe0';
+    addLight(x, 0.42, 0, colHex, superFog ? 4.0 : 2.2);
   }
   for (const s of [1, -1]) {
     for (let k = -6; k <= 6; k += 2) {
-      addLight(s * (HALF_LEN + 1.2), 0.5, k * 1.9, '#4dff8a', 3.4); // threshold, green
-      addLight(s * (HALF_LEN + 0.2), 0.5, k * 1.9 + 1, '#ff3b30', 3.0); // runway end, red
+      addLight(s * (HALF_LEN + 1.2), 0.5, k * 1.9, '#4dff8a', superFog ? 4.6 : 3.4); // threshold, green
+      addLight(s * (HALF_LEN + 0.2), 0.5, k * 1.9 + 1, '#ff3b30', superFog ? 4.0 : 3.0); // runway end, red
     }
   }
   for (let z = -18; z >= -50; z -= 8) {
@@ -932,7 +924,7 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
   }
   addLight(470, 14, -81, '#ffd9a0', 9); // apron floods
   addLight(650, 14, -81, '#ffd9a0', 9);
-  addLight(505, 23.5, -104, '#ff3b30', 3); // tower obstruction light
+  addLight(505, 23.5, -104, '#ff3b30', 3.5); // tower obstruction light
   const lightGeo = keep(new THREE.BufferGeometry());
   lightGeo.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));
   lightGeo.setAttribute('color', new THREE.Float32BufferAttribute(lc, 3));
@@ -942,7 +934,7 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      uniforms: { uScale: { value: 400 }, uGain: { value: 0.12 + 0.95 * night }, uFogFar: { value: fogFar } },
+      uniforms: { uScale: { value: 400 }, uGain: { value: superFog ? 0.92 : 0.12 + 0.95 * night }, uFogFar: { value: Math.max(fogFar, 950) } },
       vertexShader: /* glsl */ `
         attribute vec3 color;
         attribute float size;
@@ -970,6 +962,49 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
   const lightPoints = new THREE.Points(lightGeo, lightMat);
   lightPoints.frustumCulled = false;
   scene.add(lightPoints);
+
+  // ---- winter mist / frost drift particles during Janakpur super-fog ------
+  let mistPts = null;
+  if (superFog) {
+    const count = mobile ? 140 : 260;
+    const pos = new Float32Array(count * 3);
+    const seeds = new Float32Array(count * 3);
+    const mr = rng(208301);
+    const mistTex = keep(
+      canvasTex(64, 64, (g) => {
+        const rg = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+        rg.addColorStop(0, 'rgba(255,255,255,0.9)');
+        rg.addColorStop(0.45, 'rgba(235,245,255,0.4)');
+        rg.addColorStop(1, 'rgba(235,245,255,0)');
+        g.fillStyle = rg;
+        g.fillRect(0, 0, 64, 64);
+      }),
+    );
+    for (let i = 0; i < count; i++) {
+      // Keep mist flakes comfortably away from the camera lens (no giant foreground blobs)
+      const angle = mr() * Math.PI * 2;
+      const dist = 26 + mr() * 95;
+      seeds[i * 3] = Math.cos(angle) * dist;
+      seeds[i * 3 + 1] = 1.2 + mr() * 26;
+      seeds[i * 3 + 2] = Math.sin(angle) * dist;
+    }
+    const mg = keep(new THREE.BufferGeometry());
+    mg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mm = keep(
+      new THREE.PointsMaterial({
+        map: mistTex,
+        color: day > 0.35 ? 0xf2f8ff : 0xbad4ee,
+        size: 1.9,
+        transparent: true,
+        opacity: 0.48,
+        depthWrite: false,
+        fog: false,
+      }),
+    );
+    mistPts = { mesh: new THREE.Points(mg, mm), pos, seeds, count, mat: mm };
+    mistPts.mesh.frustumCulled = false;
+    scene.add(mistPts.mesh);
+  }
 
   // ---- rain (only when it is raining in Nepal right now) --------------------
   let rain = null;
@@ -1105,14 +1140,17 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
   let lightning = 0;
   const pr = rng(99);
 
-  function frame(t, dt = 1 / 60) {
+  function frame(t, dt = 1 / 60, opts = {}) {
     const p = path.sample(t);
+    const liveClock = opts.clock ?? t;
+    const holding = Boolean(opts.holding);
+    if (typeof opts.cat3 === 'boolean') cat3Active = opts.cat3;
     const g = plane.group;
     g.position.set(p.x, GEAR_H + p.alt, p.z);
     g.rotation.set(p.bank, p.yaw, p.pitch);
     plane.setGear(p.gear);
-    const landing = t > 2.4 ? clamp01((t - 2.4) * 2) * (1 - smooth((t - 9) / 2)) : 0;
-    plane.update(t, { night, landing });
+    const landing = cat3Active || t > 2.4 ? clamp01((liveClock - 1.2) * 2) * (1 - smooth((t - 9) / 2)) : 0;
+    plane.update(liveClock, { night: superFog ? Math.max(night, 0.55) : night, landing });
     // sprites at zero opacity still cost a draw call each; skip them
     for (const s of sprites) s.visible = s.material.opacity > 0.01;
     shadow.position.set(p.x + 0.6, Y.shadow, p.z);
@@ -1124,29 +1162,26 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
       sunLight.target.position.set(p.x, 0, p.z);
       sunLight.position.set(p.x + sunDir.x * 200, Math.max(0.12, sunDir.y) * 200, p.z + sunDir.z * 200);
     }
-    flyKites(t);
+    flyKites(liveClock);
     shadow.scale.setScalar(1 + p.alt / 50);
 
     // windsock flutter
-    sock.rotation.x = Math.sin(t * 7.3) * 0.05 * sockLift;
+    sock.rotation.x = Math.sin(liveClock * 7.3) * 0.05 * sockLift;
 
     if (t < T.cut) {
-      // Establishing: a slow crane down from above the 27 threshold,
-      // looking west along the runway while the aircraft lines up.
+      // Establishing: crane down from above Runway 27 threshold into dense Terai fog.
       const u = smooth(t / T.cut);
-      camPos.set(lerp(800, 640, u), lerp(78, 15, u), lerp(70, 40, u));
-      target.set(lerp(470, p.x - 30, u), lerp(0, GEAR_H, u), lerp(-20, p.z, u));
+      const sway = holding ? Math.sin(liveClock * 0.55) * 6.5 : 0;
+      const lift = holding ? Math.cos(liveClock * 0.42) * 1.4 : 0;
+      camPos.set(lerp(760, 610, u) + sway, lerp(68, 12.5, u) + lift, lerp(64, 34, u) + sway * 0.4);
+      target.set(lerp(470, p.x - 24, u), lerp(0, GEAR_H + 1.5, u), lerp(-20, p.z, u));
       look.copy(target);
-      setFov(mobile && aspect < 1 ? 64 : 54);
+      setFov(mobile && aspect < 1 ? 64 : 52);
     } else {
-      // Spotter's view from beside the runway: the aircraft rolls toward us,
-      // rotates, lifts off overhead-ish, tucks its gear and climbs away while
-      // the camera tilts up into the sky.
       const roll = clamp01((t - T.roll) / 2.6);
       const shake = roll * (1 - clamp01((t - 6.5) / 1)) * 0.06;
-      camPos.set(300 + Math.sin(t * 41) * shake, 1.8 + Math.sin(t * 37) * shake, 52);
+      camPos.set(300 + Math.sin(liveClock * 41) * shake, 1.8 + Math.sin(liveClock * 37) * shake, 52);
       const dist = Math.hypot(p.x - camPos.x, p.z - camPos.z);
-      // aim a little above the aircraft so the horizon sits low in frame
       target.set(p.x - 6, GEAR_H + p.alt + 1 + dist * 0.07, p.z);
       const tilt = smooth((t - T.tilt) / 1.3);
       look.copy(target).lerp(new THREE.Vector3(camPos.x - 140, 300, camPos.z - 260), tilt * 0.55);
@@ -1154,19 +1189,39 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
       const portrait = aspect < 0.85;
       setFov(lerp(portrait ? 14 : 24, portrait ? 54 : 62, zoom), portrait ? 88 : 80);
     }
-    if(t >= 5.65) {
-      const cut = smooth((t-5.65)/0.65);
-      camPos.lerp(new THREE.Vector3(180,2.4,4.5),cut);
-      target.set(p.x,GEAR_H+p.alt+0.6,p.z);
-      look.lerp(target,cut);
-      // Stop tracking after the overhead pass: the aircraft leaves the frame
-      // before the cleared sky dissolves into the hero's returning aircraft.
-      look.lerp(new THREE.Vector3(130,250,-160),smooth((t-7.0)/1.25));
-      setFov(lerp(42,67,smooth((t-7.2)/1.6)));
+    if (t >= 5.65) {
+      const cut = smooth((t - 5.65) / 0.65);
+      camPos.lerp(new THREE.Vector3(180, 2.4, 4.5), cut);
+      target.set(p.x, GEAR_H + p.alt + 0.6, p.z);
+      look.lerp(target, cut);
+      look.lerp(new THREE.Vector3(130, 250, -160), smooth((t - 7.0) / 1.25));
+      setFov(lerp(42, 67, smooth((t - 7.2) / 1.6)));
     }
-    // Wake clears the haze as the aircraft passes overhead.
-    scene.fog.near = lerp(kind === 'fog' ? 45 : 260,1200,smooth((t-6.9)/2.1));
-    scene.fog.far = lerp(Math.max(1500,fogFar),6200,smooth((t-6.9)/2.1));
+    // Super-fog inversion breakout: stays soup-thick until CAT IIIB climb punches above tops!
+    if (superFog) {
+      const breakout = smooth((p.alt - 4) / 26);
+      const holdPulse = holding ? Math.sin(liveClock * 0.9) * 14 : 0;
+      const rollVis = cat3Active ? smooth((t - T.roll) / 2.4) * 150 : 0;
+      scene.fog.near = lerp(12, 900, breakout);
+      scene.fog.far = lerp(190 + holdPulse + rollVis, 5800, breakout);
+      scene.fog.color.lerpColors(fogC, horizonC, breakout);
+      scene.background.copy(scene.fog.color);
+      lightMat.uniforms.uGain.value = lerp(cat3Active ? 1.35 : 0.95, 0.32 + 0.65 * night, breakout);
+      if (mistPts) {
+        const { pos, seeds, count, mat } = mistPts;
+        mat.opacity = 0.46 * (1 - breakout * 0.95);
+        for (let i = 0; i < count; i++) {
+          const o = i * 3;
+          pos[o] = camPos.x + seeds[o] + Math.sin(liveClock * 0.35 + i) * 6;
+          pos[o + 1] = seeds[o + 1] + Math.cos(liveClock * 0.55 + i) * 0.9;
+          pos[o + 2] = camPos.z + seeds[o + 2] + Math.cos(liveClock * 0.28 + i) * 6;
+        }
+        mistPts.mesh.geometry.attributes.position.needsUpdate = true;
+      }
+    } else {
+      scene.fog.near = lerp(kind === 'fog' ? 45 : 260, 1200, smooth((t - 6.9) / 2.1));
+      scene.fog.far = lerp(Math.max(1500, fogFar), 6200, smooth((t - 6.9) / 2.1));
+    }
     camera.position.copy(camPos);
     camera.lookAt(look);
 
@@ -1211,7 +1266,16 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
   function telemetry(t) {
     const p = path.sample(t);
     const hdg = ((Math.atan2(Math.cos(p.yaw), Math.sin(p.yaw)) * 180) / Math.PI + 360) % 360;
-    return { kt: Math.round(p.v * KT), ft: Math.max(0, Math.round(p.alt * 3.281)), hdg: Math.round(hdg) % 360 || 360, gear: p.gear };
+    const breakout = superFog ? smooth((p.alt - 4) / 24) : 1;
+    const rvr = !superFog ? 'CAVOK' : breakout > 0.72 ? 'CAVOK' : `${Math.round(lerp(75, 950, breakout))}m`;
+    return {
+      kt: Math.round(p.v * KT),
+      ft: Math.max(0, Math.round(p.alt * 3.281)),
+      hdg: Math.round(hdg) % 360 || 360,
+      gear: p.gear,
+      pitchDeg: +(p.pitch * (180 / Math.PI)).toFixed(1),
+      rvr,
+    };
   }
   // The cloud deck of the handoff is painted in the colours of this sky.
   const cloudTint = () => {

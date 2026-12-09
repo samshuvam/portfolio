@@ -49,6 +49,7 @@ export default function SkyCanvas({ onTone }) {
     let stars = [];
     let clouds = [];
     let drops = [];
+    let flakes = [];
     let kites = [];
     let diyos = [];
     let puffs = [];
@@ -257,10 +258,11 @@ export default function SkyCanvas({ onTone }) {
         return c;
       };
 
+      const isWinter = Boolean(season?.scene?.winter) || season?.id === 'hemanta' || season?.id === 'shishir' || weather?.kind === 'snow';
       const farPts = ridge(W, 11, { base: H * 0.72, amp: H * 0.2, peaks: 6, jag: 1.1, points: Math.max(240, Math.round(W / 3)) });
-      const farLayer = range(farPts, far, { snow: 0.11, relief: 0.12, haze: 0.45 });
-      const midC = mix(mix(far, dayness > 0.5 ? [52, 76, 74] : [12, 18, 32], 0.6), col.horizon, 0.12);
-      const midLayer = range(ridge(W, 23, { base: H * 0.83, amp: H * 0.11, peaks: 2, jag: 0.5 }), midC, { relief: 0.05, haze: 0.3 });
+      const farLayer = range(farPts, far, { snow: isWinter ? 0.165 : 0.11, relief: 0.12, haze: isWinter ? 0.34 : 0.45 });
+      const midC = mix(mix(far, dayness > 0.5 ? (isWinter ? [62, 82, 102] : [52, 76, 74]) : [12, 18, 32], 0.6), col.horizon, 0.12);
+      const midLayer = range(ridge(W, 23, { base: H * 0.83, amp: H * 0.11, peaks: 2, jag: 0.5 }), midC, { snow: isWinter ? 0.042 : 0, relief: 0.06, haze: isWinter ? 0.38 : 0.3 });
 
       // ---- Patan rooftops and pagodas -----------------------------------------
       const [city, cg] = offscreen();
@@ -375,6 +377,18 @@ export default function SkyCanvas({ onTone }) {
       });
       const raining = ['rain', 'drizzle', 'storm'].includes(weather?.kind);
       drops = raining ? Array.from({ length: weather.kind === 'drizzle' ? 90 : 220 }, () => ({ x: rand(), y: rand(), l: 0.02 + rand() * 0.03, sp: 0.9 + rand() * 0.8 })) : [];
+      const snowCount = isWinter ? (W < 768 ? 55 : 105) : 0;
+      flakes = snowCount
+        ? Array.from({ length: snowCount }, () => ({
+            x: rand(),
+            y: rand(),
+            r: 0.9 + rand() * 2.1,
+            sp: 0.028 + rand() * 0.055,
+            drift: (rand() - 0.5) * 0.045,
+            ph: rand() * Math.PI * 2,
+            a: 0.32 + rand() * 0.55,
+          }))
+        : [];
       diyos = festival === 'diyo' ? Array.from({ length: 18 }, (_, i) => ({ x: (i + 0.5) / 18, ph: rand() * 6 })) : [];
       puffs = festival === 'colours' ? Array.from({ length: 14 }, () => ({ x: rand(), y: 0.25 + rand() * 0.5, r: 0.05 + rand() * 0.1, c: ['#ff3d7f', '#ffd400', '#18c3a1', '#7a5cff', '#ff7a1a'][Math.floor(rand() * 5)] })) : [];
       if (festival === 'kites') seedKites();
@@ -572,7 +586,7 @@ export default function SkyCanvas({ onTone }) {
     const resize = () => {
       W = Math.max(1, canvas.clientWidth);
       H = Math.max(1, canvas.clientHeight);
-      dpr = Math.min(window.devicePixelRatio || 1, W < 768 ? 1.5 : 2);
+      dpr = Math.min(window.devicePixelRatio || 1, W < 768 ? 1.2 : 1.5);
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -735,16 +749,38 @@ export default function SkyCanvas({ onTone }) {
         }
       }
 
-      // Fog lying in the valley (fog weather, or Shishir mornings).
-      const fogAmt = weather?.kind === 'fog' ? 0.8 : (layers.season?.scene?.fog ?? 0) * (col.day > 0.3 && layers.elevation < 25 ? 1 : 0.4);
+      // Winter snow flurries & frost micro-crystals over Lalitpur & Phulchowki rim.
+      if (flakes.length) {
+        const ptrBreeze = pointer.inside ? clamp(pointer.vx * 0.00018, -0.06, 0.06) : 0;
+        const frostCol = col.day > 0.4 ? '255,255,255' : '212,232,255';
+        for (let i = 0; i < flakes.length; i++) {
+          const f = flakes[i];
+          const fy = ((f.y + t * f.sp) % 1.08) - 0.04;
+          const fx = (((f.x + Math.sin(t * 0.75 + f.ph) * 0.025 + t * (f.drift + ptrBreeze)) % 1.08) + 1.08) % 1.08 - 0.04;
+          ctx.fillStyle = `rgba(${frostCol},${(f.a * (0.75 + 0.25 * Math.sin(t * 2.2 + f.ph))).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(fx * W, fy * H, f.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Fog lying in the valley (fog weather, or winter Hemanta/Shishir inversions).
+      const fogAmt = weather?.kind === 'fog' ? 0.8 : (layers.season?.scene?.fog ?? 0) * (col.day > 0.3 && layers.elevation < 28 ? 0.85 : 0.42);
       if (fogAmt > 0.05) {
-        const fg = ctx.createLinearGradient(0, H * 0.55, 0, H);
-        const fc = mix(col.horizon, [230, 232, 236], col.day * 0.6);
+        const driftX = Math.sin(t * 0.14) * W * 0.04;
+        const fg = ctx.createLinearGradient(0, H * 0.56, 0, H);
+        const fc = mix(col.horizon, [226, 236, 246], col.day * 0.65);
         fg.addColorStop(0, rgbToCss(fc, 0));
-        fg.addColorStop(0.6, rgbToCss(fc, fogAmt * 0.55));
-        fg.addColorStop(1, rgbToCss(fc, fogAmt * 0.75));
+        fg.addColorStop(0.55, rgbToCss(fc, fogAmt * 0.46));
+        fg.addColorStop(1, rgbToCss(fc, fogAmt * 0.7));
         ctx.fillStyle = fg;
-        ctx.fillRect(0, H * 0.55, W, H * 0.45);
+        ctx.fillRect(0, H * 0.56, W, H * 0.44);
+        // Low rolling silvery valley mist ribbon above Patan rooftops
+        const mist = ctx.createRadialGradient(W * 0.5 + driftX, H * 0.88, W * 0.05, W * 0.5 + driftX, H * 0.88, W * 0.62);
+        mist.addColorStop(0, rgbToCss(fc, fogAmt * 0.34));
+        mist.addColorStop(1, rgbToCss(fc, 0));
+        ctx.fillStyle = mist;
+        ctx.fillRect(0, H * 0.68, W, H * 0.32);
       }
     };
 

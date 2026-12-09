@@ -21,13 +21,13 @@ export const logbook = [
     id: 'srm',
     date: '2022 - 2026',
     aircraft: 'B.Tech, Computer Science and Engineering',
-    route: 'SRM University (Big Data specialisation)',
-    place: ', India',
+    route: 'SRM University-AP (Big Data specialisation)',
+    place: 'Amaravati, Andhra Pradesh, India',
     hours: 'CGPA 8.61',
     kind: 'study',
     remarks: [
-      'Coursework: Big Data Analytics, Machine Learning, Distributed Systems, Cloud Computing, Software Engineering, UI.',
-      'Research interests: recommendation systems, commercial aviation systems, adaptive AI, RAG, bio-memory, data science and social network analysis.',
+      'Graduated June 2026 with First Class with Distinction (170+ CS ECTS across Big Data Analytics, Machine Learning, Distributed Systems, Databases, Information Retrieval, and Cloud Computing).',
+      'Research agenda (2027 MPhil / Master’s): 4D Spatiotemporal World-Action Modeling, Multimodal VLM Failure Verification, Continual Graph Bio-Memory, and Compute-Efficient Local LLMs.',
     ],
     skills: ['Big data', 'Machine learning', 'Distributed systems', 'Cloud'],
   },
@@ -79,11 +79,11 @@ export const typeRatings = [
 ];
 
 export const researchDomains = [
-  'Artificial general intelligence',
-  'Bio-inspired memory architectures',
-  'Urban air mobility and eVTOL ATC',
-  'Deterministic symbolic processing',
-  'Commercial aviation systems',
-  'Edge AI',
-  'Intelligent transportation and world models',
+  '4D spatiotemporal world-action models',
+  'Bio-inspired continual memory (SENTRIX)',
+  'Multimodal VLM failure diagnosis',
+  'Urban air mobility & eVTOL 4D ATC',
+  'Token-budgeted local LLMs (Maxtok / DTG-Seg)',
+  'Deterministic symbolic state (Elser)',
+  'Compute-efficient edge AI & cyber-physical autonomy',
 ];

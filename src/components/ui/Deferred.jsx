@@ -60,7 +60,7 @@ function relayout() {
 }
 function scheduleRefresh() {
   clearTimeout(refreshTimer);
-  refreshTimer = window.setTimeout(relayout, 220);
+  refreshTimer = window.setTimeout(relayout, 380);
 }
 
 const waiters = new Set();
@@ -195,7 +195,7 @@ export function Deferred({ entry, ids, height = '120vh', props }) {
         io.disconnect();
         fetchThenMount(entry);
       },
-      { rootMargin: '180% 0px 180% 0px' },
+      { rootMargin: '110% 0px 110% 0px' },
     );
     io.observe(slot.current);
     return () => io.disconnect();

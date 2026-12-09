@@ -127,8 +127,24 @@ export default function Life() {
 
           <div className="life-cell life-sport">
             <PersonSimpleRunIcon size={34} weight="duotone" />
-            <p className="life-kicker"> <L text={"Always active"} /> </p>
-            <p className="life-big"> <L text={"Sports, and anything that isn’t sitting still."} /> </p>
+            <p className="life-kicker"> <L text={"Cricket, Marvel & motion"} /> </p>
+            <p className="life-big"> <L text={"Cricket obsessive, Marvel nerd, and never sitting still."} /> </p>
+            <p className="life-text">
+              Type <b>cricket</b>, <b>jarvis</b>, or <b>strange</b> anywhere on this page — or trigger them right here:
+            </p>
+            <div className="life-egg-row">
+              <button type="button" className="chip" onClick={() => window.dispatchEvent(new CustomEvent('ss-egg-drs'))}>
+                DRS 4D Tracker
+              </button>
+              <button type="button" className="chip" onClick={() => window.dispatchEvent(new CustomEvent('ss-egg-jarvis'))}>
+                J.A.R.V.I.S. HUD
+              </button>
+              <button type="button" className="chip" onClick={() => window.dispatchEvent(new CustomEvent('ss-egg-kamartaj'))}>
+                Kamar-Taj Portal
+              </button>
+            </div>
+
+
           </div>
         </div>
       </div>

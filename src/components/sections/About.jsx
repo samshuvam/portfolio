@@ -47,16 +47,16 @@ const clockFmt = new Intl.DateTimeFormat('en-GB', {
 
 const CHAT_PROMPTS = [
   {
-    id: 'love',
+    id: 'world4d',
     q: {
-      en: 'Are you in love?',
-      ne: 'के तिमी प्रेममा छौ?',
-      mai: 'की अहाँ प्रेम मे छी?',
+      en: 'What is your 2027 research focus?',
+      ne: '२०२७ को अनुसन्धान लक्ष्य के हो?',
+      mai: '२०२७ क शोध लक्ष्य की अछि?',
     },
     a: {
-      en: 'No. I am in AI, WebGL, and aviation. (Though Seat 1B on SUV-1478 is still open.)',
-      ne: 'होइन। म AI, WebGL र उड्डयनमा छु। (तर SUV-1478 को सिट 1B अझै खाली छ।)',
-      mai: 'नहि। हम AI, WebGL आ उड्डयन मे छी। (मुदा SUV-1478 क सीट 1B एखनो खाली अछि।)',
+      en: '4D Spatiotemporal World-Action Models + VLM failure verification for unstructured autonomy & urban air mobility — plus continual Bio-Memory.',
+      ne: '४डी वर्ल्ड-एक्सन मोडेल, VLM त्रुटि पहिचान र बायो-मेमोरी — २०२७ MPhil / स्नातकोत्तर अनुसन्धान।',
+      mai: '४डी वर्ल्ड-एक्शन मॉडल, VLM त्रुटि जाँच आ बायो-मेमोरी — २०२७ MPhil / शोध लक्ष्य।',
     },
   },
   {
@@ -75,25 +75,25 @@ const CHAT_PROMPTS = [
   {
     id: 'flight',
     q: {
-      en: 'Where is SUV-1478 heading?',
-      ne: 'SUV-1478 कता उड्दै छ?',
-      mai: 'SUV-1478 कतय उड़ि रहल अछि?',
+      en: 'Cricket, Marvel, or Aviation?',
+      ne: 'क्रिकेट, मार्भल कि उड्डयन?',
+      mai: 'क्रिकेट, मार्वल कि उड्डयन?',
     },
     a: {
-      en: 'Departed Janakpur (JKR), cruising over Lalitpur at 1,350m, final destination TBA. Click any waypoint to ride along.',
-      ne: 'जनकपुर (JKR) बाट उडेर १,३५० मिटरमा ललितपुर माथि क्रुज गर्दै, अन्तिम गन्तव्य TBA।',
-      mai: 'जनकपुर (JKR) सँ उड़ि १,३५० मिटर पर ललितपुर ऊपर क्रूज करैत, अंतिम गंतव्य TBA।',
+      en: 'All three — type "cricket", "jarvis", or "strange" anywhere on this page and see what happens. (Kamar-Taj is literally in Kathmandu.)',
+      ne: 'तीनैवटा — यस पेजमा "cricket", "jarvis" वा "strange" टाइप गरेर हेर्नुहोस्!',
+      mai: 'तीनू — एहि पेज पर "cricket", "jarvis" वा "strange" टाइप कऽ देखू!',
     },
   },
 ];
 
 const ORBIT_PILLS = [
-  { label: '+203% RAG Uplift', target: '#work', angle: 0, radius: 112 },
+  { label: '4D World-Action', target: '#world-model', angle: 0, radius: 112 },
   { label: 'IEEE ICAII 2026', target: '#papers', angle: 60, radius: 120 },
-  { label: '4D eVTOL ATC', target: '#work', angle: 120, radius: 108 },
+  { label: '+203% Maxtok RAG', target: '#work', angle: 120, radius: 108 },
   { label: 'Elser Symbolic', target: '#work', angle: 180, radius: 116 },
-  { label: '94.2% Bio-Retention', target: '#papers', angle: 240, radius: 122 },
-  { label: 'Mithila -> Lalitpur', target: '#journey', angle: 300, radius: 110 },
+  { label: '94.2% Bio-Memory', target: '#papers', angle: 240, radius: 122 },
+  { label: 'Nepal Unseen Archive', target: '#home', angle: 300, radius: 110 },
 ];
 
 function ReelDialogueAndOrbit({ lang }) {

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRightIcon, ArrowUpRightIcon, PlayIcon } from '@phosphor-icons/react';
 import ProjectVisual, { useVisualCaption } from './ProjectVisual';
 import NeuralSphereStage from './NeuralSphereStage';
+import ArchitectureAtelier from './ArchitectureAtelier';
 import { countUp } from './countUp';
 import { Term } from '../ui/Term';
 import Yap from '../ui/Yap';
@@ -317,7 +318,7 @@ export default function Work() {
   const loc = useLocalize(overlay);
 
   const [category, setCategory] = useState('all');
-  const [viewMode, setViewMode] = useState('all');
+  const [viewMode, setViewMode] = useState('atelier');
   const [transitioning, setTransitioning] = useState(false);
 
   const categories = useMemo(
@@ -478,9 +479,10 @@ export default function Work() {
   }, [lang, viewMode]);
 
   const total = featuredProjects.length;
-  const showSphere = viewMode === 'all' || viewMode === 'sphere';
-  const showMdxGrid = viewMode === 'all' || viewMode === 'grid';
-  const showDeck = viewMode === 'all' || viewMode === 'deck';
+  const showAtelier = viewMode === 'atelier';
+  const showSphere = viewMode === 'sphere' || viewMode === 'all';
+  const showMdxGrid = viewMode === 'grid' || viewMode === 'all';
+  const showDeck = viewMode === 'deck' || viewMode === 'all';
 
   return (
     <section id="work" ref={root} className="section work" aria-labelledby="work-title">
@@ -530,10 +532,10 @@ export default function Work() {
 
             <div className="wk-mdx-views" role="group" aria-label="Switch showcase layout">
               {[
-                { id: 'all', label: t('viewAll') },
+                { id: 'atelier', label: 'Color-World Studio' },
+                { id: 'sphere', label: t('viewSphere') },
                 { id: 'grid', label: t('viewGrid') },
                 { id: 'deck', label: t('viewDeck') },
-                { id: 'sphere', label: t('viewSphere') },
               ].map((v) => (
                 <button
                   key={v.id}
@@ -548,6 +550,14 @@ export default function Work() {
             </div>
           </div>
         </header>
+
+        {/* 0. CHURN-Twisted Chromatic Color-World AI & 4D Architecture Atelier */}
+        {showAtelier && (
+          <>
+            <ArchitectureAtelier onSelectProject={open} lang={lang} />
+            <Archive t={t} lang={lang} loc={loc} />
+          </>
+        )}
 
         {/* 1. Instagram Reel 3D Bioluminescent Neural Point-Cloud & Telemetry Stage */}
         {showSphere && <NeuralSphereStage onSelectProject={open} />}

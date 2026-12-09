@@ -155,6 +155,27 @@
   color-scheme: dark;
 }
 
+/* Winter atmospheric tint (Dec-Feb Hemanta / Shishir): crisp Himalayan frost light. */
+:root:is([data-season='hemanta'], [data-season='shishir'])[data-theme='day'] {
+  --bg: #eef2f6;
+  --bg-2: #e3eaf2;
+  --bg-3: #d2ddeb;
+  --surface: #f7faff;
+  --chart-line: rgb(42 86 136 / 0.07);
+  --festival-a: rgb(118 176 232 / 0.14);
+  --festival-b: rgb(176 218 255 / 0.14);
+}
+:root:is([data-season='hemanta'], [data-season='shishir'])[data-theme='night'] {
+  --bg: #070c16;
+  --bg-2: #0c1424;
+  --bg-3: #131e36;
+  --surface: #0f182a;
+  --surface-2: #15213a;
+  --chart-line: rgb(146 198 255 / 0.06);
+  --festival-a: rgb(88 156 238 / 0.11);
+  --festival-b: rgb(138 206 255 / 0.09);
+}
+
 /* Festival moods: a faint warmth in the page light, never a costume. */
 :root[data-festival='dashain'] {
   --festival-a: color-mix(in oklab, var(--tika) 13%, transparent);
@@ -737,19 +758,17 @@ button.chip:hover {
   background: var(--line);
 }
 
-/* ==========================================================================
-   Lokta paper grain (day) / film grain (night), fixed and non-interactive.
-   ========================================================================== */
+/* Subtle tactile texture: zero feTurbulence / mix-blend-mode GPU penalty over live WebGL. */
 
 .grain {
   position: fixed;
   inset: 0;
   z-index: var(--z-grain);
   pointer-events: none;
-  opacity: var(--grain-opacity);
-  mix-blend-mode: var(--grain-blend);
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.45 0 0 0 0 0.38 0 0 0 1.2 -0.1'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-  background-size: 220px 220px;
+  opacity: 0.025;
+  contain: strict;
+  background-image: radial-gradient(rgb(128 145 168 / 0.55) 0.6px, transparent 0.6px);
+  background-size: 4px 4px;
 }
 
 /* ==========================================================================

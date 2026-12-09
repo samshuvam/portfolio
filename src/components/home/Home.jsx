@@ -3,7 +3,7 @@ import { useLocalize, localDigits, useLang } from '../../i18n';
 import overlay from '../../i18n/content/home';
 
 import { useEffect, useRef, useState } from 'react';
-import { BellRingingIcon, CompassIcon, FlameIcon, MapPinIcon, MountainsIcon } from '@phosphor-icons/react';
+import { BellRingingIcon, CompassIcon, FlameIcon, MapPinIcon, MountainsIcon, ShuffleIcon, SparkleIcon } from '@phosphor-icons/react';
 import { Term } from '../ui/Term';
 import Yap from '../ui/Yap';
 import Sketchbook from './Sketchbook';
@@ -12,6 +12,7 @@ import NepalFlag from './NepalFlag';
 import { Band, MOTIFS } from './MithilaMotifs';
 import { MdxCharText } from '../ui/MdxButton';
 import { janakpurFacts, mithilaMotifs, places } from '../../data/home';
+import { NEPAL_DEEP_CUTS, dailyDeepCutIndex } from '../../data/nepalDeepCuts';
 import { NEPAL } from '../../data/nepal-map';
 
 import { useWorld, useNow, formatNptClock24, visitorRelative, daysBetween } from '../../lib/world';
@@ -134,12 +135,12 @@ const ATLAS_CITIES = [
         },
       },
       {
-        name: 'Matka Chiya & Late-Night Builds',
+        name: 'Winter Frost Mornings & Patan Studios',
         tag: 'VALLEY RHYTHM',
         desc: {
-          en: 'Clay-cup cardamom chiya in Jhamsikhel, spicy jhol momo on rainy evenings, and debugging neural architectures while the valley lights glitter up toward Nagarkot.',
-          ne: 'झम्सिखेलको मट्का चिया, झोल म:म र उपत्यकाको झिलिमिली बत्ती हेर्दै राति अबेरसम्म कोडिङ।',
-          mai: 'झम्सिखेलक मटका चाह, झोल मोमो आ उपत्यकाक झिलिमिली इजोत देखैत राति धरि कोडिंग।',
+          en: 'Steaming chaku-filled yomari on 3°C winter nights, first-flush Ilam tea in Sanepa, and debugging 4D world-model architectures while valley lights climb toward Phulchowki.',
+          ne: 'चिसो जाडोमा तातो योमरी, सानेपामा इलामको चिया र फुलचोकीतिरको बत्ती हेर्दै ४डी अनुसन्धान।',
+          mai: 'जाड़क राति मे गरम योमरी, सानेपा मे इलामक चाह आ फुलचोकी दिसक इजोत देखैत ४डी शोध।',
         },
       },
     ],
@@ -379,6 +380,86 @@ function CitiesOfShuvamAtlas({ lang }) {
             <p>{activeSpot.desc[lang] || activeSpot.desc.en}</p>
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function NepalUnseenArchive({ npt }) {
+  const dailyIdx = dailyDeepCutIndex(npt);
+  const [cat, setCat] = useState('All');
+  const [idx, setIdx] = useState(dailyIdx);
+  const cats = ['All', 'Ancient Engineering', 'Mithila Logic', 'Himalayan Science', 'Architecture & Craft', 'Aviation & Craft'];
+  const pool = cat === 'All' ? NEPAL_DEEP_CUTS : NEPAL_DEEP_CUTS.filter((d) => d.cat === cat);
+  const active = pool[idx % pool.length] || NEPAL_DEEP_CUTS[0];
+  const isTodayPick = cat === 'All' && active.id === NEPAL_DEEP_CUTS[dailyIdx].id;
+
+  const nextCut = () => {
+    sound.tick();
+    setIdx((n) => (n + 1) % pool.length);
+  };
+
+  return (
+    <div className="nepal-unseen" data-portal-reveal="">
+      <div className="nu-head">
+        <div>
+          <p className="t-label nu-kicker">
+            <SparkleIcon size={13} weight="fill" aria-hidden="true" />
+            <span>NEPAL UNSEEN · BEYOND STEREOTYPES · {isTodayPick ? 'FIND OF THE DAY' : 'DEEP ARCHIVE'}</span>
+          </p>
+          <h3 className="nu-title">Things even generational Nepalis rarely hear.</h3>
+        </div>
+        <button type="button" data-btn-hover="" className="btn btn-accent btn-sm mdx-hover-target" onClick={nextCut}>
+          <ShuffleIcon size={15} weight="bold" aria-hidden="true" />
+          <MdxCharText text="Next Deep Cut" stepMs={8} />
+        </button>
+      </div>
+
+      <div className="nu-cats" role="group" aria-label="Filter rare Nepal facts by domain">
+        {cats.map((cName) => (
+          <button
+            key={cName}
+            type="button"
+            className={`chip ${cat === cName ? 'is-on' : ''}`}
+            aria-pressed={cat === cName}
+            onClick={() => {
+              sound.tick();
+              setCat(cName);
+              setIdx(0);
+            }}
+          >
+            {cName}
+          </button>
+        ))}
+      </div>
+
+      <article className="nu-feature" aria-live="polite" key={active.id}>
+        <div className="nu-meta">
+          <span className="nu-pill">{active.cat}</span>
+          <span>{active.place}</span>
+          <span>{active.era}</span>
+          {isTodayPick && <span className="nu-today">TODAY’S FIND</span>}
+        </div>
+        <h4>{active.title}</h4>
+        <p className="nu-fact">{active.fact}</p>
+        <p className="nu-takeaway">{active.takeaway}</p>
+      </article>
+
+      <div className="nu-strip">
+        {pool.slice(0, 6).map((item, i) => (
+          <button
+            key={item.id}
+            type="button"
+            className={`nu-mini ${item.id === active.id ? 'is-active' : ''}`}
+            onClick={() => {
+              sound.tick();
+              setIdx(i);
+            }}
+          >
+            <span>{item.era}</span>
+            <b>{item.place}</b>
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -659,9 +740,12 @@ export default function Home() {
           </div>
         </div>
       </div>
-      <div className="wrap">
-        <NepalCabinet />
-      </div>
+        <div className="wrap">
+          <NepalUnseenArchive npt={world.npt} />
+        </div>
+        <div className="wrap">
+          <NepalCabinet />
+        </div>
       <Band className="band-bottom" />
     </section>
   );

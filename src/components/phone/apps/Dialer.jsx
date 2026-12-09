@@ -3,7 +3,6 @@ import {
   BackspaceIcon,
   ChatCircleTextIcon,
   EnvelopeSimpleIcon,
-  GithubLogoIcon,
   InstagramLogoIcon,
   PhoneCallIcon,
   PhoneDisconnectIcon,
@@ -15,6 +14,7 @@ import {
   WhatsappLogoIcon,
   XLogoIcon,
 } from '@phosphor-icons/react';
+import OrcidIcon from '../../ui/OrcidIcon';
 import { contextAvatar as portrait } from '../../../lib/imagery';
 import { profile } from '../../../data/profile';
 import { useT, useLang, localDigits } from '../../../i18n';
@@ -226,8 +226,8 @@ function Contact({ onCall }) {
       </Group>
       <Group>
         <Row icon={<XLogoIcon size={16} weight="fill" />} label={profile.links.x.handle} sub="X" href={profile.links.x.url} />
-        <Row icon={<GithubLogoIcon size={16} weight="fill" />} label={profile.links.github.handle} sub="GitHub" href={profile.links.github.url} />
         <Row icon={<InstagramLogoIcon size={16} weight="fill" />} label={profile.links.instagram.handle} sub="Instagram" href={profile.links.instagram.url} />
+        <Row icon={<OrcidIcon size={16} />} label={profile.links.orcid.handle} sub="ORCID" href={profile.links.orcid.url} />
       </Group>
       <Group>
         <Row label={t('contact.home')} sub={t('contact.homeV')} />

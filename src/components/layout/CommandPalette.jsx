@@ -39,6 +39,10 @@ export default function CommandPalette() {
   const rows = [
     ...waypoints.map(w => ({ id: w.id, title: loc(w).label, detail: w.code, run: () => { close(); requestAnimationFrame(() => scrollToTarget(`#${w.id}`)); } })),
     ...projects.map(p => ({ id: p.id, title: lp(p).title, detail: lp(p).category, run: () => setState({ palette: false, project: p.id }) })),
+    { id: 'cat3b-command', title: 'Replay Janakpur Super-Fog CAT IIIB Takeoff', detail: 'WINTER', run: () => { close(); window.dispatchEvent(new CustomEvent('ss-replay-takeoff')); } },
+    { id: 'jarvis-command', title: 'Boot J.A.R.V.I.S. Mk-85 HUD', detail: 'MARVEL', run: () => { close(); window.dispatchEvent(new CustomEvent('ss-egg-jarvis')); } },
+    { id: 'drs-command', title: 'Launch Cricket DRS 4D Hawk-Eye', detail: 'CRICKET', run: () => { close(); window.dispatchEvent(new CustomEvent('ss-egg-drs')); } },
+    { id: 'portal-command', title: 'Open Kamar-Taj Portal (Kathmandu)', detail: 'EARTH-616', run: () => { close(); window.dispatchEvent(new CustomEvent('ss-egg-kamartaj')); } },
     { id: 'passport-command', title: l[4], run: () => setState({ palette: false, passport: true }) },
     { id: 'joke-command', title: l[5], run: () => { const j = randomJoke(); noteJoke(j.id); close(); toast(l[5], lj(j).text); } },
     { id: 'theme-command', title: l[6], run: () => { setState({ themePref: resolvedTheme === 'night' ? 'day' : 'night' }); close(); } },

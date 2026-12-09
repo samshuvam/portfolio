@@ -32,7 +32,6 @@ const FACTS = [
   { k: ['degree', 'education', 'university', 'college', 'btech', 'b.tech', 'study', 'studied'], a: () => 'B.Tech in Computer Science and Engineering with a Big Data specialisation at SRM University, India (2022 to 2026, CGPA 8.61).' },
   { k: ['email', 'mail', 'contact', 'reach', 'hire'], a: () => `Email ${profile.email}, or use the boarding pass in the Contact section. Phone and WhatsApp: ${profile.phone}.` },
   { k: ['phone', 'whatsapp', 'number', 'call'], a: () => `Phone and WhatsApp: ${profile.phone}.` },
-  { k: ['github', 'code', 'repo'], a: () => `GitHub: ${profile.links.github.url}` },
   { k: ['twitter', ' x ', 'tweet'], a: () => `On X as ${profile.links.x.handle}: ${profile.links.x.url}` },
   { k: ['instagram', 'insta'], a: () => `Instagram: ${profile.links.instagram.handle}` },
   { k: ['paper', 'publication', 'conference', 'ieee', 'icaast', 'icaii', 'research paper'], a: () => papers.map((p) => `${p.venueShort}: ${p.title} (${p.status.toLowerCase()}).`).join(' ') },
@@ -45,6 +44,7 @@ const FACTS = [
   { k: ['skill', 'stack', 'tech', 'tools', 'know'], a: () => typeRatings.map((g) => `${g.group}: ${g.items.map((i) => i.name).join(', ')}`).join('. ') + '.' },
   { k: ['now', 'currently', 'working on', 'doing'], a: () => `${nowLog[0].text} Right now in Nepal, his best guess is: ${getWorld().doing.toLowerCase()}.` },
   { k: ['photo', 'camera', 'photography'], a: () => 'He shoots on phones: CMF Phone 2 Pro, Galaxy Note20 Ultra and iPhone 16 Pro Max among them. The prayer wheel in Frames holds 36 photos.' },
+  { k: ['orcid', 'researcher id', 'scholar'], a: () => `ORCID iD: ${profile.links.orcid.handle} (${profile.links.orcid.url})` },
 ];
 
 function corpus(lang) {
@@ -58,7 +58,7 @@ function corpus(lang) {
 
 const STOP = new Set(['what', 'whats', 'does', 'about', 'with', 'have', 'your', 'shuvam', 'his', 'him', 'the', 'and', 'for', 'tell', 'show', 'who', 'how', 'did', 'are', 'was', 'this', 'that', 'can', 'you', 'which', 'when', 'where']);
 
-const factIds = ['cgpa','ielts','education','contact','phone','github','x','instagram','papers','work','born','home','language','zodiac','hobbies','skills','now','photography'];
+const factIds = ['cgpa','ielts','education','contact','phone','x','instagram','papers','work','born','home','language','zodiac','hobbies','skills','now','photography','orcid'];
 function factAnswer(fact, lang) {
   const id = factIds[FACTS.indexOf(fact)], d = qaDict[lang];
   if (!d) return fact.a();

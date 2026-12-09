@@ -36,6 +36,7 @@ main > :is(.work, .logbook, .lab, .life, .home, .wow, .now, .contact, .festival)
   z-index: 0;
   overflow: visible;
   pointer-events: none;
+  contain: layout style;
 }
 .world-trace path {
   fill: none;
