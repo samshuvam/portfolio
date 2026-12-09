@@ -139,6 +139,25 @@ export default function EggsController() {
         }
       }
 
+      // Winter 2083 & ILS CAT IIIB Easter eggs
+      for (const word of ['freeze', 'blizzard', 'snow', 'winter', '2083']) {
+        if (typed.endsWith(word)) {
+          window.dispatchEvent(new CustomEvent('ss-toggle-freeze', { detail: { deep: true } }));
+          typed = '';
+          return;
+        }
+      }
+      if (typed.endsWith('thaw')) {
+        window.dispatchEvent(new CustomEvent('ss-toggle-freeze', { detail: { deep: false } }));
+        typed = '';
+        return;
+      }
+      if (typed.endsWith('ils') || typed.endsWith('cat3')) {
+        window.dispatchEvent(new CustomEvent('ss-replay-takeoff'));
+        typed = '';
+        return;
+      }
+
       // Heritage Easter eggs
       for (const word of ['sita', 'chiya', 'everest']) {
         if (typed.endsWith(word)) {

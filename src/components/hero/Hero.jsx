@@ -316,6 +316,9 @@ export default function Hero() {
               </div>
             </dl>
             {kites && <p className="hero-live-hint">{t('kitesHint')}</p>}
+            {!kites && (Boolean(world.season?.scene?.winter) || world.season?.id === 'hemanta' || world.season?.id === 'shishir') && (
+              <p className="hero-live-hint">❄ Move cursor through the snowfall · click sky for a gust</p>
+            )}
           </aside>
         </div>
       </div>

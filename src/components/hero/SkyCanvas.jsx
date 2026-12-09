@@ -50,6 +50,7 @@ export default function SkyCanvas({ onTone }) {
     let clouds = [];
     let drops = [];
     let flakes = [];
+    let gusts = [];
     let kites = [];
     let diyos = [];
     let puffs = [];
@@ -278,7 +279,16 @@ export default function SkyCanvas({ onTone }) {
         const bw = 18 + r3() * 34;
         const bh = H * (0.022 + r3() * 0.034);
         cg.fillRect(x, base - bh, bw + 0.5, H);
-        roofs.push({ x: x + bw / 2, y: base - bh });
+        roofs.push({ x: x + bw / 2, y: base - bh, w: bw });
+        // Winter rime & fresh snow dusting resting on Patan flat rooftops
+        if (isWinter) {
+          cg.save();
+          cg.fillStyle = night > 0.45 ? 'rgba(204,228,252,0.52)' : 'rgba(246,251,255,0.88)';
+          cg.beginPath();
+          cg.roundRect(x + 0.5, base - bh - 2.4, Math.max(4, bw - 1), 3.6, 2);
+          cg.fill();
+          cg.restore();
+        }
         // a stair head or a water tank on some roofs
         if (r3() < 0.35) cg.fillRect(x + bw * 0.6, base - bh - 6, bw * 0.28, 6);
         if (r3() < 0.25) {
@@ -307,6 +317,20 @@ export default function SkyCanvas({ onTone }) {
           cg.quadraticCurveTo(px + w / 2, y - 1, px + w / 2 + 4 * size, y + 2 * size);
           cg.closePath();
           cg.fill();
+          // Crisp snowcap resting along curved pagoda eaves in Nepal winter
+          if (isWinter) {
+            cg.save();
+            cg.strokeStyle = night > 0.45 ? 'rgba(208,232,255,0.68)' : 'rgba(250,253,255,0.92)';
+            cg.lineWidth = Math.max(1.6, 2.5 * size);
+            cg.lineCap = 'round';
+            cg.beginPath();
+            cg.moveTo(px - w / 2 - 2.5 * size, y + 0.5 * size);
+            cg.quadraticCurveTo(px - w / 2, y - 2.2 * size, px - w / 4, y - h - 0.6 * size);
+            cg.lineTo(px + w / 4, y - h - 0.6 * size);
+            cg.quadraticCurveTo(px + w / 2, y - 2.2 * size, px + w / 2 + 2.5 * size, y + 0.5 * size);
+            cg.stroke();
+            cg.restore();
+          }
           if (i < tiers - 1) cg.fillRect(px - w / 4 + 3 * size, y - h - 8 * size, w / 2 - 6 * size, 8 * size);
           y -= h + (i < tiers - 1 ? 8 * size : 0);
         }
@@ -377,18 +401,33 @@ export default function SkyCanvas({ onTone }) {
       });
       const raining = ['rain', 'drizzle', 'storm'].includes(weather?.kind);
       drops = raining ? Array.from({ length: weather.kind === 'drizzle' ? 90 : 220 }, () => ({ x: rand(), y: rand(), l: 0.02 + rand() * 0.03, sp: 0.9 + rand() * 0.8 })) : [];
-      const snowCount = isWinter ? (W < 768 ? 55 : 105) : 0;
-      flakes = snowCount
-        ? Array.from({ length: snowCount }, () => ({
-            x: rand(),
-            y: rand(),
-            r: 0.9 + rand() * 2.1,
-            sp: 0.028 + rand() * 0.055,
-            drift: (rand() - 0.5) * 0.045,
+      const snowCount = isWinter ? (W < 768 ? 78 : 155) : 0;
+      if (!snowCount) {
+        flakes = [];
+      } else if (flakes.length !== snowCount) {
+        // Stateful pixel-space 3-depth-layer snowflakes (never resets on 20s sky repaints!)
+        flakes = Array.from({ length: snowCount }, (_, idx) => {
+          const depth = idx < snowCount * 0.42 ? 0 : idx < snowCount * 0.82 ? 1 : 2;
+          const baseVy = depth === 0 ? 18 + rand() * 14 : depth === 1 ? 34 + rand() * 24 : 56 + rand() * 34;
+          const baseVx = (rand() - 0.35) * (depth === 0 ? 8 : depth === 1 ? 16 : 24);
+          return {
+            x: rand() * (W || 1200),
+            y: rand() * (H || 800),
+            vx: baseVx,
+            vy: baseVy,
+            baseVx,
+            baseVy,
+            depth,
+            r: depth === 0 ? 0.9 + rand() * 0.9 : depth === 1 ? 1.6 + rand() * 1.4 : 2.6 + rand() * 2.1,
             ph: rand() * Math.PI * 2,
-            a: 0.32 + rand() * 0.55,
-          }))
-        : [];
+            sway: 10 + rand() * 18,
+            rot: rand() * Math.PI * 2,
+            spin: (rand() - 0.5) * 1.6,
+            a: depth === 0 ? 0.28 + rand() * 0.24 : depth === 1 ? 0.46 + rand() * 0.32 : 0.65 + rand() * 0.3,
+            crystal: depth === 2 && rand() > 0.38,
+          };
+        });
+      }
       diyos = festival === 'diyo' ? Array.from({ length: 18 }, (_, i) => ({ x: (i + 0.5) / 18, ph: rand() * 6 })) : [];
       puffs = festival === 'colours' ? Array.from({ length: 14 }, () => ({ x: rand(), y: 0.25 + rand() * 0.5, r: 0.05 + rand() * 0.1, c: ['#ff3d7f', '#ffd400', '#18c3a1', '#7a5cff', '#ff7a1a'][Math.floor(rand() * 5)] })) : [];
       if (festival === 'kites') seedKites();
@@ -749,18 +788,133 @@ export default function SkyCanvas({ onTone }) {
         }
       }
 
-      // Winter snow flurries & frost micro-crystals over Lalitpur & Phulchowki rim.
+      // True fluid-physics 3-layer winter snow with silky local cursor aerodynamic wake!
       if (flakes.length) {
-        const ptrBreeze = pointer.inside ? clamp(pointer.vx * 0.00018, -0.06, 0.06) : 0;
-        const frostCol = col.day > 0.4 ? '255,255,255' : '212,232,255';
+        // Decay cursor velocity smoothly so stopping the mouse never leaves stale drift
+        const decay = Math.pow(0.015, dt);
+        pointer.vx *= decay;
+        pointer.vy *= decay;
+        const pvx = clamp(pointer.vx, -680, 680);
+        const pvy = clamp(pointer.vy, -520, 520);
+        const ambientWind = Math.sin(t * 0.28) * 14 + Math.cos(t * 0.13) * 8;
+        const reach = W < 768 ? 110 : 168;
+        const reachSq = reach * reach;
+        const isDay = col.day > 0.4;
+        const frostRgb = isDay ? '255,255,255' : '216,236,255';
+
+        // Advance active click wind-gust rings
+        for (let gi = gusts.length - 1; gi >= 0; gi--) {
+          const gItem = gusts[gi];
+          gItem.age += dt;
+          if (gItem.age > 1.1) gusts.splice(gi, 1);
+        }
+
+        ctx.lineCap = 'round';
         for (let i = 0; i < flakes.length; i++) {
           const f = flakes[i];
-          const fy = ((f.y + t * f.sp) % 1.08) - 0.04;
-          const fx = (((f.x + Math.sin(t * 0.75 + f.ph) * 0.025 + t * (f.drift + ptrBreeze)) % 1.08) + 1.08) % 1.08 - 0.04;
-          ctx.fillStyle = `rgba(${frostCol},${(f.a * (0.75 + 0.25 * Math.sin(t * 2.2 + f.ph))).toFixed(2)})`;
+          const depthMul = f.depth === 0 ? 0.45 : f.depth === 1 ? 0.85 : 1.18;
+          const targetVx = f.baseVx + ambientWind * depthMul + Math.sin(t * (0.75 + f.depth * 0.22) + f.ph) * f.sway;
+          const targetVy = f.baseVy;
+
+          // Smooth local aerodynamic eddy around cursor (only nearby flakes react — zero teleport!)
+          let shimmerBoost = 0;
+          if (pointer.inside) {
+            const dx = f.x - pointer.x;
+            const dy = f.y - pointer.y;
+            const dSq = dx * dx + dy * dy;
+            if (dSq < reachSq && dSq > 1) {
+              const dist = Math.sqrt(dSq);
+              const k = (1 - dist / reach);
+              const falloff = k * k * depthMul;
+              const nx = dx / dist;
+              const ny = dy / dist;
+              // Gentle radial parting + tangential vortex curl + local cursor slipstream
+              const swirl = (pvx >= 0 ? 1 : -1) * 58 * falloff;
+              f.vx += (nx * 95 * falloff - ny * swirl + pvx * 0.42 * falloff) * dt * 4.5;
+              f.vy += (ny * 75 * falloff + nx * swirl + pvy * 0.32 * falloff - 32 * falloff) * dt * 4.5;
+              shimmerBoost = falloff * 0.38;
+            }
+          }
+
+          // Expanding click gust ring impulses
+          for (let gi = 0; gi < gusts.length; gi++) {
+            const gItem = gusts[gi];
+            const ringR = 24 + gItem.age * 260;
+            const dx = f.x - gItem.x;
+            const dy = f.y - gItem.y;
+            const d = Math.hypot(dx, dy) || 1;
+            const band = Math.max(0, 1 - Math.abs(d - ringR) / 72) * (1 - gItem.age / 1.1);
+            if (band > 0.01) {
+              f.vx += (dx / d) * band * 240 * dt * depthMul;
+              f.vy += ((dy / d) * 180 - 60) * band * dt * depthMul;
+            }
+          }
+
+          // Smooth aerodynamic drag back to calm winter breeze
+          const relax = 1 - Math.exp(-dt * 2.4);
+          f.vx += (targetVx - f.vx) * relax;
+          f.vy += (targetVy - f.vy) * relax;
+          f.vx = clamp(f.vx, -260, 260);
+          f.vy = clamp(f.vy, -140, 240);
+
+          if (!reduce) {
+            f.x += f.vx * dt;
+            f.y += f.vy * dt;
+            f.rot += (f.spin + f.vx * 0.012) * dt;
+          }
+
+          // Seamless toroidal wrap around edges
+          if (f.y > H + 12) {
+            f.y = -10;
+            f.x = Math.random() * W;
+            f.vx = f.baseVx;
+            f.vy = f.baseVy;
+          } else if (f.y < -20) {
+            f.y = H + 8;
+          }
+          if (f.x > W + 16) f.x = -12;
+          else if (f.x < -16) f.x = W + 12;
+
+          const alpha = Math.min(0.96, f.a * (0.76 + 0.24 * Math.sin(t * 2.1 + f.ph)) + shimmerBoost);
+          if (f.crystal) {
+            // Crisp 6-spoke hexagonal winter ice crystal in the foreground
+            ctx.save();
+            ctx.translate(f.x, f.y);
+            ctx.rotate(f.rot);
+            ctx.strokeStyle = `rgba(${frostRgb},${alpha.toFixed(2)})`;
+            ctx.lineWidth = 0.85;
+            const cr = f.r * 1.45;
+            ctx.beginPath();
+            for (let s = 0; s < 3; s++) {
+              const a = (s * Math.PI) / 3;
+              const cx0 = Math.cos(a) * cr;
+              const cy0 = Math.sin(a) * cr;
+              ctx.moveTo(-cx0, -cy0);
+              ctx.lineTo(cx0, cy0);
+            }
+            ctx.stroke();
+            ctx.fillStyle = `rgba(255,255,255,${(alpha * 0.85).toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(0, 0, f.r * 0.42, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          } else {
+            ctx.fillStyle = `rgba(${frostRgb},${alpha.toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Subtle luminous thermal frost-eddy ring on click
+        for (let gi = 0; gi < gusts.length; gi++) {
+          const gItem = gusts[gi];
+          const p = gItem.age / 1.1;
+          ctx.strokeStyle = `rgba(196, 232, 255, ${(0.28 * (1 - p)).toFixed(3)})`;
+          ctx.lineWidth = 1.4;
           ctx.beginPath();
-          ctx.arc(fx * W, fy * H, f.r, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.arc(gItem.x, gItem.y, 18 + p * 230, 0, Math.PI * 2);
+          ctx.stroke();
         }
       }
 
@@ -807,16 +961,36 @@ export default function SkyCanvas({ onTone }) {
       const x = e.clientX - r.left;
       const y = e.clientY - r.top;
       const now = performance.now() / 1000;
-      const dt = Math.max(0.016, now - pointer.t);
-      pointer.vx = (x - pointer.x) / dt;
-      pointer.vy = (y - pointer.y) / dt;
+      const insideNow = y >= 0 && y <= r.height && x >= 0 && x <= r.width;
+      if (pointer.inside && insideNow) {
+        const dt = Math.max(0.014, now - pointer.t);
+        const rawVx = clamp((x - pointer.x) / dt, -900, 900);
+        const rawVy = clamp((y - pointer.y) / dt, -900, 900);
+        // Smooth low-pass filter so cursor slipstream never jerks
+        pointer.vx = pointer.vx * 0.45 + rawVx * 0.55;
+        pointer.vy = pointer.vy * 0.45 + rawVy * 0.55;
+      } else {
+        pointer.vx = 0;
+        pointer.vy = 0;
+      }
       pointer.x = x;
       pointer.y = y;
       pointer.t = now;
-      pointer.inside = y >= 0 && y <= r.height;
+      pointer.inside = insideNow;
+    };
+    const onPointerDown = (e) => {
+      if (!visible || !flakes.length) return;
+      const r = canvas.getBoundingClientRect();
+      const x = e.clientX - r.left;
+      const y = e.clientY - r.top;
+      if (y >= 0 && y <= r.height && x >= 0 && x <= r.width) {
+        gusts.push({ x, y, age: 0 });
+      }
     };
     const onPointerLeave = () => {
       pointer.inside = false;
+      pointer.vx = 0;
+      pointer.vy = 0;
     };
 
     resize();
@@ -835,6 +1009,7 @@ export default function SkyCanvas({ onTone }) {
     const onVis = () => run();
     document.addEventListener('visibilitychange', onVis);
     window.addEventListener('pointermove', onPointer, { passive: true });
+    window.addEventListener('pointerdown', onPointerDown, { passive: true });
     document.documentElement.addEventListener('pointerleave', onPointerLeave);
     run();
 
@@ -861,6 +1036,7 @@ export default function SkyCanvas({ onTone }) {
       clearInterval(weatherPoll);
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('pointermove', onPointer);
+      window.removeEventListener('pointerdown', onPointerDown);
       document.documentElement.removeEventListener('pointerleave', onPointerLeave);
     };
   }, [onTone]);

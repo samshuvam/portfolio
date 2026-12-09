@@ -541,13 +541,15 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
   const overcast = kind === 'cloudy' || wet ? Math.max(0.55, weather?.cloud ?? 0.6) : (weather?.cloud ?? 0.2) * 0.4;
 
   const horizonC = srgb(sky.horizon);
-  const winterFogRgb = day > 0.35 ? [214, 226, 236] : [26, 38, 56];
+  const winterFogRgb = day > 0.35 ? [214, 228, 240] : [22, 34, 52];
   const fogC = superFog ? srgb(winterFogRgb) : horizonC.clone();
-  scene.background = fogC.clone();
-  const baseFogNear = superFog ? 12 : kind === 'fog' ? 40 : 320;
-  const fogFar = superFog ? 190 : kind === 'fog' ? 900 : wet ? 2200 : 4600 - (season?.scene?.haze ?? 0.1) * 1400;
-  scene.fog = new THREE.Fog(fogC.clone(), baseFogNear, fogFar);
+  scene.background = horizonC.clone();
+  // Start crisp on the Janakpur apron so the Terai Sheetlahar fog rolls in organically during taxi & lineup!
+  const baseFogNear = superFog ? 260 : kind === 'fog' ? 40 : 320;
+  const fogFar = superFog ? 2400 : kind === 'fog' ? 900 : wet ? 2200 : 4600 - (season?.scene?.haze ?? 0.1) * 1400;
+  scene.fog = new THREE.Fog(horizonC.clone(), baseFogNear, fogFar);
   let cat3Active = false;
+  let cat3ClockStart = -1;
 
   const hemi = new THREE.HemisphereLight(srgb(mix(sky.mid, [255, 255, 255], 0.25)), srgb(mix([92, 84, 60], sky.horizon, 0.2)), lerp(0.55, 1.5, day));
   scene.add(hemi);
@@ -963,29 +965,33 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
   lightPoints.frustumCulled = false;
   scene.add(lightPoints);
 
-  // ---- winter mist / frost drift particles during Janakpur super-fog ------
+  // ---- winter mist, rolling Sheetlahar ground fog banks, 3D CAT IIIB laser gates & wingtip vortices ----
   let mistPts = null;
+  let fogSheets = null;
+  let cat3Gates = null;
+  let wingTrails = null;
+
   if (superFog) {
-    const count = mobile ? 140 : 260;
+    // 1. Soft diamond-dust & mist particles (zero square blocks; kept outside lens radius)
+    const count = mobile ? 140 : 280;
     const pos = new Float32Array(count * 3);
     const seeds = new Float32Array(count * 3);
     const mr = rng(208301);
     const mistTex = keep(
       canvasTex(64, 64, (g) => {
         const rg = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-        rg.addColorStop(0, 'rgba(255,255,255,0.9)');
-        rg.addColorStop(0.45, 'rgba(235,245,255,0.4)');
-        rg.addColorStop(1, 'rgba(235,245,255,0)');
+        rg.addColorStop(0, 'rgba(255,255,255,0.92)');
+        rg.addColorStop(0.42, 'rgba(232,245,255,0.42)');
+        rg.addColorStop(1, 'rgba(232,245,255,0)');
         g.fillStyle = rg;
         g.fillRect(0, 0, 64, 64);
       }),
     );
     for (let i = 0; i < count; i++) {
-      // Keep mist flakes comfortably away from the camera lens (no giant foreground blobs)
       const angle = mr() * Math.PI * 2;
-      const dist = 26 + mr() * 95;
+      const dist = 24 + mr() * 98;
       seeds[i * 3] = Math.cos(angle) * dist;
-      seeds[i * 3 + 1] = 1.2 + mr() * 26;
+      seeds[i * 3 + 1] = 1.0 + mr() * 28;
       seeds[i * 3 + 2] = Math.sin(angle) * dist;
     }
     const mg = keep(new THREE.BufferGeometry());
@@ -993,10 +999,10 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
     const mm = keep(
       new THREE.PointsMaterial({
         map: mistTex,
-        color: day > 0.35 ? 0xf2f8ff : 0xbad4ee,
-        size: 1.9,
+        color: day > 0.35 ? 0xf5fbff : 0xbdd8f2,
+        size: 1.85,
         transparent: true,
-        opacity: 0.48,
+        opacity: 0,
         depthWrite: false,
         fog: false,
       }),
@@ -1004,6 +1010,111 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
     mistPts = { mesh: new THREE.Points(mg, mm), pos, seeds, count, mat: mm };
     mistPts.mesh.frustumCulled = false;
     scene.add(mistPts.mesh);
+
+    // 2. Rolling volumetric Terai ground-fog bank sheets gliding organically across Runway 27
+    const bankTex = keep(
+      canvasTex(
+        256,
+        256,
+        (g, w, h) => {
+          g.clearRect(0, 0, w, h);
+          const br = rng(20839);
+          for (let k = 0; k < 22; k++) {
+            const x = 36 + br() * (w - 72);
+            const y = 36 + br() * (h - 72);
+            const r = 34 + br() * 58;
+            const rg = g.createRadialGradient(x, y, 0, x, y, r);
+            rg.addColorStop(0, 'rgba(236, 246, 255, 0.42)');
+            rg.addColorStop(0.55, 'rgba(220, 236, 250, 0.16)');
+            rg.addColorStop(1, 'rgba(220, 236, 250, 0)');
+            g.fillStyle = rg;
+            g.fillRect(0, 0, w, h);
+          }
+        },
+        { repeat: [4, 2] },
+      ),
+    );
+    const sheetGeo = keep(new THREE.PlaneGeometry(2400, 900).rotateX(-Math.PI / 2));
+    fogSheets = [1.8, 5.6, 11.4].map((yPos, idx) => {
+      const mat = keep(
+        new THREE.MeshBasicMaterial({
+          map: bankTex,
+          color: day > 0.35 ? 0xe4f1fc : 0x3b5472,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        }),
+      );
+      const mesh = new THREE.Mesh(sheetGeo, mat);
+      mesh.position.set(160, yPos, idx * 14 - 14);
+      mesh.renderOrder = 2;
+      scene.add(mesh);
+      return { mesh, mat, baseY: yPos, speedX: 16 + idx * 9, speedZ: 5 + idx * 3, maxOp: 0.42 - idx * 0.08 };
+    });
+
+    // 3. 3D Holographic ILS CAT IIIB Localizer Guidance Gates down Runway 27 & climb corridor
+    const gateGroup = new THREE.Group();
+    const gateItems = [];
+    const gateVerts = new Float32Array([
+      // Left & right glowing L-brackets + bottom chevron
+      -13, 1.0, 0, -13, 10.5, 0,
+      -13, 10.5, 0, -8.5, 13.5, 0,
+      13, 1.0, 0, 13, 10.5, 0,
+      13, 10.5, 0, 8.5, 13.5, 0,
+      -6.5, 0.8, 0, 0, 2.2, 0,
+      0, 2.2, 0, 6.5, 0.8, 0,
+    ]);
+    const gateGeo = keep(new THREE.BufferGeometry());
+    gateGeo.setAttribute('position', new THREE.BufferAttribute(gateVerts, 3));
+    const gateCount = 14;
+    for (let i = 0; i < gateCount; i++) {
+      const x = 490 - i * 76;
+      const climbT = Math.max(0, (120 - x) / 480);
+      const y = climbT * climbT * 36;
+      const z = -climbT * climbT * 14;
+      const mat = keep(
+        new THREE.LineBasicMaterial({
+          color: i < 10 ? 0x6dffda : 0x74d8ff,
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          fog: false,
+        }),
+      );
+      const line = new THREE.LineSegments(gateGeo, mat);
+      line.position.set(x, y, z);
+      line.rotation.y = Math.PI / 2;
+      line.scale.setScalar(1 + climbT * 0.45);
+      gateGroup.add(line);
+      gateItems.push({ line, mat, x, idx: i });
+    }
+    gateGroup.visible = false;
+    scene.add(gateGroup);
+    cat3Gates = { group: gateGroup, items: gateItems };
+
+    // 4. Aerodynamic Wingtip Condensation Vortices (stream behind wings during damp fog takeoff!)
+    const SEG_T = 26;
+    const makeTrail = () => {
+      const arr = new Float32Array(SEG_T * 3);
+      const g = keep(new THREE.BufferGeometry());
+      g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+      const m = keep(
+        new THREE.LineBasicMaterial({
+          color: day > 0.35 ? 0xffffff : 0xcbe8ff,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+          fog: false,
+        }),
+      );
+      const line = new THREE.Line(g, m);
+      line.frustumCulled = false;
+      scene.add(line);
+      return { line, g, m, arr, hist: [] };
+    };
+    wingTrails = { left: makeTrail(), right: makeTrail(), maxLen: SEG_T, tmpL: new THREE.Vector3(), tmpR: new THREE.Vector3() };
   }
 
   // ---- rain (only when it is raining in Nepal right now) --------------------
@@ -1144,12 +1255,15 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
     const p = path.sample(t);
     const liveClock = opts.clock ?? t;
     const holding = Boolean(opts.holding);
-    if (typeof opts.cat3 === 'boolean') cat3Active = opts.cat3;
+    if (typeof opts.cat3 === 'boolean') {
+      if (opts.cat3 && !cat3Active) cat3ClockStart = liveClock;
+      cat3Active = opts.cat3;
+    }
     const g = plane.group;
     g.position.set(p.x, GEAR_H + p.alt, p.z);
     g.rotation.set(p.bank, p.yaw, p.pitch);
     plane.setGear(p.gear);
-    const landing = cat3Active || t > 2.4 ? clamp01((liveClock - 1.2) * 2) * (1 - smooth((t - 9) / 2)) : 0;
+    const landing = cat3Active || t > 1.8 ? clamp01((liveClock - 0.9) * 1.6) * (1 - smooth((t - 9) / 2)) : 0;
     plane.update(liveClock, { night: superFog ? Math.max(night, 0.55) : night, landing });
     // sprites at zero opacity still cost a draw call each; skip them
     for (const s of sprites) s.visible = s.material.opacity > 0.01;
@@ -1197,19 +1311,37 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
       look.lerp(new THREE.Vector3(130, 250, -160), smooth((t - 7.0) / 1.25));
       setFov(lerp(42, 67, smooth((t - 7.2) / 1.6)));
     }
-    // Super-fog inversion breakout: stays soup-thick until CAT IIIB climb punches above tops!
+    // Seamless Organic Sheetlahar Super-Fog Roll-In -> Runway Hold -> 3D CAT IIIB Tunnel -> Cloud-Top Breakout!
     if (superFog) {
+      // Fog smoothly sweeps across Janakpur Runway 27 during taxi & line-up (0.55s -> 2.85s)
+      const fogRoll = smooth((t - 0.55) / 2.3);
       const breakout = smooth((p.alt - 4) / 26);
-      const holdPulse = holding ? Math.sin(liveClock * 0.9) * 14 : 0;
-      const rollVis = cat3Active ? smooth((t - T.roll) / 2.4) * 150 : 0;
-      scene.fog.near = lerp(12, 900, breakout);
-      scene.fog.far = lerp(190 + holdPulse + rollVis, 5800, breakout);
-      scene.fog.color.lerpColors(fogC, horizonC, breakout);
+      const fogDensity = fogRoll * (1 - breakout);
+      const holdPulse = holding ? Math.sin(liveClock * 0.95) * 14 : 0;
+      const rollVis = cat3Active ? smooth((t - T.roll) / 2.4) * 165 : 0;
+
+      const nearIn = lerp(260, 14, fogRoll);
+      const farIn = lerp(2400, 162, fogRoll);
+      scene.fog.near = lerp(nearIn, 980, breakout);
+      scene.fog.far = lerp(farIn + holdPulse + rollVis, 6000, breakout);
+      scene.fog.color.lerpColors(horizonC, fogC, fogDensity);
       scene.background.copy(scene.fog.color);
-      lightMat.uniforms.uGain.value = lerp(cat3Active ? 1.35 : 0.95, 0.32 + 0.65 * night, breakout);
+      // Warm golden Himalayan sunlight floods back onto the fuselage upon punching above the cloud deck!
+      renderer.toneMappingExposure = lerp(1.02 - fogDensity * 0.08, 1.18, breakout);
+      lightMat.uniforms.uGain.value = lerp(0.25 + 0.85 * night, cat3Active ? 1.48 : 1.05, fogDensity);
+
+      if (fogSheets) {
+        fogSheets.forEach((sh) => {
+          sh.mat.opacity = sh.maxOp * fogDensity;
+          sh.mesh.position.x = 220 - ((liveClock * sh.speedX) % 420);
+          sh.mesh.position.z = Math.sin(liveClock * 0.25 + sh.baseY) * sh.speedZ * 3.5;
+        });
+      }
+
       if (mistPts) {
         const { pos, seeds, count, mat } = mistPts;
-        mat.opacity = 0.46 * (1 - breakout * 0.95);
+        // Mist thickens seamlessly as fog rolls in, then transforms into brief sunlit diamond-dust above clouds
+        mat.opacity = fogDensity * 0.5 + breakout * (1 - smooth((p.alt - 26) / 18)) * 0.34;
         for (let i = 0; i < count; i++) {
           const o = i * 3;
           pos[o] = camPos.x + seeds[o] + Math.sin(liveClock * 0.35 + i) * 6;
@@ -1217,6 +1349,46 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
           pos[o + 2] = camPos.z + seeds[o + 2] + Math.cos(liveClock * 0.28 + i) * 6;
         }
         mistPts.mesh.geometry.attributes.position.needsUpdate = true;
+      }
+
+      if (cat3Gates) {
+        cat3Gates.group.visible = cat3Active && breakout < 0.92;
+        if (cat3Gates.group.visible) {
+          const sinceCat3 = Math.max(0, liveClock - cat3ClockStart);
+          cat3Gates.items.forEach((gt) => {
+            // Sequential ignition sweep racing forward down Runway 27!
+            const ignite = clamp01(sinceCat3 * 3.2 - gt.idx * 0.14);
+            const passed = p.x < gt.x - 18 ? 0.12 : 1;
+            const pulse = 0.72 + 0.28 * Math.sin(liveClock * 5.2 - gt.idx * 0.65);
+            gt.mat.opacity = ignite * passed * pulse * (1 - breakout * 0.92) * 0.82;
+          });
+        }
+      }
+
+      if (wingTrails) {
+        const vapor = clamp01((p.v - 45) / 65) * (1 - breakout * 0.65);
+        g.updateMatrixWorld(true);
+        wingTrails.tmpL.set(-0.35, 0.08, -1.95).applyMatrix4(g.matrixWorld);
+        wingTrails.tmpR.set(-0.35, 0.08, 1.95).applyMatrix4(g.matrixWorld);
+        const pushTrail = (tr, pt) => {
+          if (vapor > 0.02) {
+            tr.hist.unshift(pt.x, pt.y, pt.z);
+            if (tr.hist.length > wingTrails.maxLen * 3) tr.hist.length = wingTrails.maxLen * 3;
+          } else if (tr.hist.length) {
+            tr.hist.length = 0;
+          }
+          tr.m.opacity = vapor * 0.55;
+          const n = tr.hist.length / 3;
+          for (let i = 0; i < wingTrails.maxLen; i++) {
+            const src = Math.min(i, Math.max(0, n - 1)) * 3;
+            tr.arr[i * 3] = n ? tr.hist[src] : pt.x;
+            tr.arr[i * 3 + 1] = n ? tr.hist[src + 1] : pt.y;
+            tr.arr[i * 3 + 2] = n ? tr.hist[src + 2] : pt.z;
+          }
+          tr.g.attributes.position.needsUpdate = true;
+        };
+        pushTrail(wingTrails.left, wingTrails.tmpL);
+        pushTrail(wingTrails.right, wingTrails.tmpR);
       }
     } else {
       scene.fog.near = lerp(kind === 'fog' ? 45 : 260, 1200, smooth((t - 6.9) / 2.1));
@@ -1266,8 +1438,15 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
   function telemetry(t) {
     const p = path.sample(t);
     const hdg = ((Math.atan2(Math.cos(p.yaw), Math.sin(p.yaw)) * 180) / Math.PI + 360) % 360;
+    const fogRoll = superFog ? smooth((t - 0.55) / 2.3) : 0;
     const breakout = superFog ? smooth((p.alt - 4) / 24) : 1;
-    const rvr = !superFog ? 'CAVOK' : breakout > 0.72 ? 'CAVOK' : `${Math.round(lerp(75, 950, breakout))}m`;
+    const fogLevel = fogRoll * (1 - breakout);
+    let rvr = 'CAVOK';
+    if (superFog) {
+      if (breakout > 0.72) rvr = 'CAVOK';
+      else if (breakout > 0.05) rvr = `${Math.round(lerp(75, 1100, breakout))}m`;
+      else rvr = `${Math.round(lerp(1800, 75, fogRoll))}m`;
+    }
     return {
       kt: Math.round(p.v * KT),
       ft: Math.max(0, Math.round(p.alt * 3.281)),
@@ -1275,6 +1454,8 @@ export function createTakeoffScene({ canvas, accent = '#f08a24', world, weather,
       gear: p.gear,
       pitchDeg: +(p.pitch * (180 / Math.PI)).toFixed(1),
       rvr,
+      fogLevel,
+      breakout,
     };
   }
   // The cloud deck of the handoff is painted in the colours of this sky.

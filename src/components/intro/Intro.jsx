@@ -22,24 +22,24 @@ import { createWakeReveal } from './WakeReveal';
 
 const SEEN_KEY = 'ss-takeoff';
 const ATC_AT = [0.4, 2.5, 4.3];
-const FOG_HOLD_AT = 2.68;
-const AUTO_ARM_SECONDS = 6;
+const FOG_HOLD_AT = 2.92;
+const AUTO_ARM_SECONDS = 7;
 const TYPE_CPS = 46;
 const SCENE_WAIT_MS = 5500;
-const HARD_CAP_MS = 28000;
+const HARD_CAP_MS = 32000;
 const WAKE_SECONDS = 3.2;
 
-const devParam = (name) => {
-  if (!import.meta.env.DEV) return null;
+const queryParam = (name) => {
   try {
     return new URLSearchParams(window.location.search).get(name);
   } catch {
     return null;
   }
 };
+const devParam = (name) => (import.meta.env.DEV ? queryParam(name) : null);
 
 function initialMode() {
-  const forced = devParam('intro');
+  const forced = queryParam('intro');
   if (forced === 'cinema' || forced === 'calm' || forced === 'fallback') return forced;
   if (reducedMotion()) return 'calm';
   try {
@@ -51,11 +51,142 @@ function initialMode() {
 }
 
 function isWinterFogCondition(world, weather) {
-  if (devParam('weather') === 'clear') return false;
-  if (devParam('weather') === 'fog') return true;
+  if (queryParam('weather') === 'clear') return false;
+  if (queryParam('weather') === 'fog') return true;
   if (weather?.kind === 'fog') return true;
   const s = world?.season;
   return Boolean(s?.scene?.winter) || s?.id === 'hemanta' || s?.id === 'shishir';
+}
+
+// Pre-renders procedural fractal ice dendrites around the 4 viewport corners onto
+// an offscreen buffer so per-frame windshield frost creep + thermal de-ice melting
+// runs effortlessly at 60fps.
+function createWindshieldFrost(canvas) {
+  if (!canvas) return { draw() {}, resize() {}, dispose() {} };
+  const ctx = canvas.getContext('2d');
+  const off = document.createElement('canvas');
+  let w = 1;
+  let h = 1;
+  let dpr = 1;
+
+  const paintDendrites = () => {
+    off.width = Math.max(1, Math.round(w * dpr));
+    off.height = Math.max(1, Math.round(h * dpr));
+    const g = off.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+
+    const minDim = Math.min(w, h);
+    // Soft frosty edge condensation vignette
+    const vig = g.createRadialGradient(w * 0.5, h * 0.5, minDim * 0.34, w * 0.5, h * 0.5, Math.hypot(w, h) * 0.56);
+    vig.addColorStop(0, 'rgba(210, 236, 255, 0)');
+    vig.addColorStop(0.68, 'rgba(205, 232, 255, 0.16)');
+    vig.addColorStop(1, 'rgba(225, 244, 255, 0.52)');
+    g.fillStyle = vig;
+    g.fillRect(0, 0, w, h);
+
+    // Deterministic fractal ice crystal branches growing inward from all 4 corners & edges
+    let seed = 208312;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const branch = (x, y, ang, len, depth) => {
+      if (depth <= 0 || len < 5) return;
+      const nx = x + Math.cos(ang) * len;
+      const ny = y + Math.sin(ang) * len;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(nx, ny);
+      g.lineWidth = Math.max(0.5, depth * 0.45);
+      g.strokeStyle = `rgba(232, 246, 255, ${(0.14 + depth * 0.09).toFixed(2)})`;
+      g.stroke();
+      const spread = 0.48 + rand() * 0.22;
+      branch(nx, ny, ang - spread, len * (0.6 + rand() * 0.12), depth - 1);
+      branch(nx, ny, ang + spread, len * (0.6 + rand() * 0.12), depth - 1);
+      if (depth > 2 && rand() > 0.35) {
+        branch(x + (nx - x) * 0.55, y + (ny - y) * 0.55, ang + (rand() > 0.5 ? 0.65 : -0.65), len * 0.52, depth - 2);
+      }
+    };
+
+    const corners = [
+      [0, 0, 0.65],
+      [0, 0, 0.28],
+      [0, 0, 1.15],
+      [w, 0, Math.PI - 0.65],
+      [w, 0, Math.PI - 0.28],
+      [w, 0, Math.PI - 1.15],
+      [0, h, -0.65],
+      [0, h, -0.25],
+      [0, h, -1.15],
+      [w, h, -Math.PI + 0.65],
+      [w, h, -Math.PI + 0.25],
+      [w, h, -Math.PI + 1.15],
+    ];
+    const baseLen = Math.min(130, minDim * 0.17);
+    corners.forEach(([cx, cy, a]) => branch(cx, cy, a, baseLen * (0.75 + rand() * 0.45), 4));
+  };
+
+  const resize = () => {
+    w = canvas.clientWidth || window.innerWidth;
+    h = canvas.clientHeight || window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 1.4);
+    canvas.width = Math.max(1, Math.round(w * dpr));
+    canvas.height = Math.max(1, Math.round(h * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    paintDendrites();
+  };
+  resize();
+
+  return {
+    resize,
+    draw(frostAmt, deiceP) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      if (frostAmt <= 0.01 && deiceP <= 0.01) return;
+      const maxR = Math.hypot(w * 0.5, h * 0.5) * 1.12;
+      const meltR = deiceP * maxR;
+
+      if (frostAmt > 0.01 && deiceP < 0.99) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, frostAmt) * (1 - Math.max(0, (deiceP - 0.55) / 0.45));
+        ctx.drawImage(off, 0, 0, w, h);
+        // Thermal de-ice radial melt cutout expanding smoothly from center!
+        if (deiceP > 0.005) {
+          ctx.globalCompositeOperation = 'destination-out';
+          const cut = ctx.createRadialGradient(w * 0.5, h * 0.5, Math.max(0, meltR - 90), w * 0.5, h * 0.5, meltR + 20);
+          cut.addColorStop(0, 'rgba(0,0,0,1)');
+          cut.addColorStop(0.7, 'rgba(0,0,0,0.85)');
+          cut.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = cut;
+          ctx.beginPath();
+          ctx.arc(w * 0.5, h * 0.5, meltR + 24, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Luminous thermal de-ice heat ring sweeping across the frosted windshield!
+      if (deiceP > 0.01 && deiceP < 0.98) {
+        const ringAlpha = Math.sin(deiceP * Math.PI) * 0.72;
+        ctx.save();
+        const rg = ctx.createRadialGradient(w * 0.5, h * 0.5, Math.max(1, meltR - 42), w * 0.5, h * 0.5, meltR + 28);
+        rg.addColorStop(0, 'rgba(110, 255, 224, 0)');
+        rg.addColorStop(0.5, `rgba(110, 255, 224, ${(ringAlpha * 0.65).toFixed(3)})`);
+        rg.addColorStop(0.78, `rgba(255, 206, 118, ${(ringAlpha * 0.45).toFixed(3)})`);
+        rg.addColorStop(1, 'rgba(255, 206, 118, 0)');
+        ctx.strokeStyle = rg;
+        ctx.lineWidth = 44;
+        ctx.beginPath();
+        ctx.arc(w * 0.5, h * 0.5, Math.max(8, meltR), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    },
+    dispose() {
+      off.width = off.height = 0;
+    },
+  };
 }
 
 function handoff() {
@@ -94,6 +225,7 @@ export default function Intro() {
 
   const root = useRef(null);
   const canvasRef = useRef(null);
+  const frostRef = useRef(null);
   const barRef = useRef(null);
   const pctRef = useRef(null);
   const loadRef = useRef(null);
@@ -184,6 +316,8 @@ export default function Intro() {
     let holding = false;
     let cat3 = false;
     let cat3AtClock = -1;
+    let frostCtrl = null;
+    if (superFog && frostRef.current) frostCtrl = createWindshieldFrost(frostRef.current);
 
     setFogHold(false);
     setCat3Engaged(false);
@@ -216,6 +350,8 @@ export default function Intro() {
     const stop = () => {
       cancelAnimationFrame(raf);
       raf = 0;
+      frostCtrl?.dispose?.();
+      frostCtrl = null;
       if (scene) {
         scene.dispose();
         scene = null;
@@ -304,8 +440,8 @@ export default function Intro() {
       cat3AtClock = clock;
       setFogHold(false);
       setCat3Engaged(true);
-      sound.chime?.();
-      sound.whoosh?.(0.7);
+      sound.defrost?.();
+      sound.whoosh?.(0.65);
     };
 
     const slowTimer =
@@ -328,6 +464,7 @@ export default function Intro() {
     const size = () => {
       const c = canvasRef.current;
       if (scene && c) scene.resize(c.clientWidth || window.innerWidth, c.clientHeight || window.innerHeight);
+      frostCtrl?.resize?.();
     };
     window.addEventListener('resize', size);
 
@@ -420,6 +557,15 @@ export default function Intro() {
       scene.frame(time, dt, { clock, holding, cat3 });
       updateRadio(time, clock);
       updateDial(time);
+      if (frostCtrl) {
+        const d = scene.telemetry?.(time);
+        const fogLvl = d?.fogLevel ?? 0;
+        // Corner windshield frost creeps organically as the Sheetlahar fog bank arrives,
+        // then melts smoothly outward in a thermal de-ice wave the moment CAT IIIB engages!
+        const frostAmt = Math.max(0, (fogLvl - 0.14) / 0.86);
+        const deiceP = cat3 && cat3AtClock >= 0 ? Math.min(1, Math.max(0, (clock - cat3AtClock) / 1.35)) : 0;
+        frostCtrl.draw(frostAmt, deiceP);
+      }
       if (!finished && frozen === null && time >= scene.timeline.dissolve && fontsReady) finish(false);
     };
 
@@ -548,6 +694,7 @@ export default function Intro() {
       aria-label={t('region')}
     >
       <canvas ref={canvasRef} className="intro-canvas" aria-hidden="true" />
+      <canvas ref={frostRef} className="intro-frost-glass" aria-hidden="true" />
       <div className="intro-scrim" aria-hidden="true" />
       <canvas className="intro-wake" aria-hidden="true" />
 
@@ -644,7 +791,7 @@ export default function Intro() {
           </p>
           <p>
             <span>RVR</span>
-            <b data-v="rvr">75m</b>
+            <b data-v="rvr">1800m</b>
             <small>VIS</small>
           </p>
           <p className="intro-dial-gear">

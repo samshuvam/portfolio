@@ -4,6 +4,7 @@ import { reducedMotion } from '../../lib/motion';
 import { sound } from '../../lib/sound';
 import { setState } from '../../lib/store';
 import { localDigits, useLang } from '../../i18n';
+import { FrozenStatement } from '../fx/WinterAtmosphere';
 import './worldmodel.css';
 
 // Viktor Oddy / Maison Crumb 6-Stage Continuous Optical-Axis Choreography
@@ -103,6 +104,7 @@ export default function WorldModelContinuity() {
   const progressRef = useRef(0);
   const smoothProgRef = useRef(0);
   const steerRef = useRef(STEER_EVENTS[0]);
+  const ptrRef = useRef({ x: 0, y: 0, tx: 0, ty: 0 });
 
   useEffect(() => {
     steerRef.current = STEER_EVENTS.find((s) => s.id === steerId) || STEER_EVENTS[0];
@@ -137,6 +139,38 @@ export default function WorldModelContinuity() {
     let last = 0;
     let lastStage = 0;
 
+    // 144 deterministic 3D vertices that continuously morph in 3D space across all 6 stages!
+    const N = 144;
+    const golden = Math.PI * (3 - Math.sqrt(5));
+    const seeds = Array.from({ length: N }, (_, i) => {
+      const gx = ((i % 12) / 11 - 0.5) * 2.2;
+      const gz = (Math.floor(i / 12) / 11 - 0.5) * 2.2;
+      const sy = 1 - (i / (N - 1)) * 2;
+      const sr = Math.sqrt(Math.max(0, 1 - sy * sy));
+      const th = golden * i;
+      const sx = Math.cos(th) * sr;
+      const sz = Math.sin(th) * sr;
+      const l1 = Math.abs(sx) + Math.abs(sy) + Math.abs(sz) || 1;
+      const curveIdx = i % 6;
+      const curveU = Math.floor(i / 6) / 23;
+      return {
+        gx,
+        gz,
+        sx,
+        sy,
+        sz,
+        lx: (sx / l1) * 1.32,
+        ly: (sy / l1) * 1.32,
+        lz: (sz / l1) * 1.32,
+        curveIdx,
+        curveU,
+        ringA: (i / N) * Math.PI * 2,
+        strong: i % 5 === 0,
+        ph: (i * 1.6180339) % (Math.PI * 2),
+      };
+    });
+    const proj = new Array(N);
+
     const resize = () => {
       const r = canvas.getBoundingClientRect();
       w = Math.max(300, r.width || window.innerWidth);
@@ -147,7 +181,11 @@ export default function WorldModelContinuity() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     resize();
-    const ro = new ResizeObserver(resize);
+    let roRaf = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(roRaf);
+      roRaf = requestAnimationFrame(resize);
+    });
     ro.observe(canvas);
 
     const draw = (now) => {
@@ -157,7 +195,10 @@ export default function WorldModelContinuity() {
       last = now;
       clock += dt;
 
-      // Read scroll progress cleanly
+      const ptr = ptrRef.current;
+      ptr.x += (ptr.tx - ptr.x) * 0.08;
+      ptr.y += (ptr.ty - ptr.y) * 0.08;
+
       const rect = track.getBoundingClientRect();
       const span = Math.max(1, rect.height - window.innerHeight);
       const rawP = clamp01(-rect.top / span);
@@ -172,26 +213,30 @@ export default function WorldModelContinuity() {
         setStageIdx(curStage);
       }
 
-      // Compute continuous blend weights across all 6 stages (0..5)
-      const st = p * 5;
-      const darkFactor = Math.max(0, 1 - Math.abs(st - 4.0) * 2.15); // Crisp peak at Stage 05 (st=4), zero on Stage 06!
+      const st = p * 5; // Continuous 0..5 across 6 stages
+      const darkFactor = Math.max(0, 1 - Math.abs(st - 4.0) * 2.15);
       const steer = steerRef.current;
+
+      // Smooth pairwise morph weights for all 6 3D sculptures (sum = 1!)
+      const wRaw = [0, 1, 2, 3, 4, 5].map((k) => Math.max(0, 1 - Math.abs(st - k)));
+      const wSum = wRaw.reduce((a, b) => a + b, 0) || 1;
+      const mw = wRaw.map((v) => v / wSum);
 
       ctx.clearRect(0, 0, w, h);
       const cx = w * 0.5;
       const cy = h * 0.5;
-      const R = Math.min(w, h) * (w < 768 ? 0.26 : 0.24);
+      const R = Math.min(w, h) * (w < 768 ? 0.27 : 0.25);
 
-      // Ambient thermal/studio glow locked to center optical axis
-      const glowR = R * (1.55 + darkFactor * 0.45);
-      const glow = ctx.createRadialGradient(cx, cy, R * 0.08, cx, cy, glowR);
+      // Ambient studio / thermal glow locked to center optical axis
+      const glowR = R * (1.7 + darkFactor * 0.5);
+      const glow = ctx.createRadialGradient(cx, cy, R * 0.06, cx, cy, glowR);
       if (darkFactor > 0.35) {
-        glow.addColorStop(0, `rgba(255, 92, 68, ${(0.34 * darkFactor).toFixed(2)})`);
-        glow.addColorStop(0.45, `rgba(56, 218, 255, ${(0.22 * darkFactor).toFixed(2)})`);
+        glow.addColorStop(0, `rgba(255, 86, 64, ${(0.36 * darkFactor).toFixed(2)})`);
+        glow.addColorStop(0.45, `rgba(68, 226, 255, ${(0.24 * darkFactor).toFixed(2)})`);
         glow.addColorStop(1, 'rgba(0,0,0,0)');
       } else {
-        glow.addColorStop(0, steer.lora ? 'rgba(240, 178, 58, 0.24)' : 'rgba(42, 114, 176, 0.16)');
-        glow.addColorStop(0.6, 'rgba(130, 178, 224, 0.06)');
+        glow.addColorStop(0, steer.lora ? 'rgba(240, 178, 58, 0.28)' : 'rgba(42, 118, 184, 0.2)');
+        glow.addColorStop(0.58, 'rgba(130, 186, 232, 0.08)');
         glow.addColorStop(1, 'rgba(0,0,0,0)');
       }
       ctx.fillStyle = glow;
@@ -199,189 +244,206 @@ export default function WorldModelContinuity() {
       ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
       ctx.fill();
 
-      // Colors adapt seamlessly between crisp Winter Paper (light) & Thermal Oven/Cockpit (Stage 05 dark)
       const inkRgb = darkFactor > 0.45 ? '236, 245, 255' : '22, 34, 52';
-      const accRgb = darkFactor > 0.45 ? '94, 242, 214' : '36, 98, 152';
+      const accRgb = darkFactor > 0.45 ? '94, 242, 214' : '32, 96, 152';
+      const goldRgb = '238, 174, 52';
       const warnRgb = '234, 72, 62';
 
-      // Slope tilt from world-steering event
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(steer.slope * 0.24 * Math.sin(clock * 0.8 + 0.6));
+      // 3D Camera Rotation (smooth orbital drift + cursor parallax + terrain slope steering!)
+      const rotY = clock * 0.38 + st * 0.42 + ptr.x * 0.55;
+      const rotX = 0.34 + Math.sin(clock * 0.25) * 0.08 + ptr.y * 0.36 + steer.slope * 0.28;
+      const cosY = Math.cos(rotY);
+      const sinY = Math.sin(rotY);
+      const cosX = Math.cos(rotX);
+      const sinX = Math.sin(rotX);
 
-      // ---- CONTINUOUS OPTICAL-AXIS MORPHING ARTIFACT ----
-      // Stage 1 (st 0..1): LiDAR Terrain Scan Rings & Sensor Rays
-      const w1 = clamp01(1.25 - st);
-      if (w1 > 0.01) {
-        ctx.strokeStyle = `rgba(${inkRgb}, ${(0.26 * w1).toFixed(2)})`;
-        ctx.lineWidth = 1.1;
-        for (let i = 0; i < 6; i++) {
-          const rr = R * (0.28 + i * 0.16 + ((clock * 0.25) % 0.16));
-          ctx.beginPath();
-          ctx.ellipse(0, i * 6 - 18, rr, rr * 0.44, 0, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-        // Scanning laser rays converging on optical center
-        ctx.strokeStyle = `rgba(${accRgb}, ${(0.55 * w1).toFixed(2)})`;
-        for (let i = 0; i < 16; i++) {
-          const a = (i / 16) * Math.PI * 2 + clock * 0.4;
-          const rOut = R * (1.28 + 0.1 * Math.sin(clock * 2 + i));
-          ctx.beginPath();
-          ctx.moveTo(Math.cos(a) * R * 0.22, Math.sin(a) * R * 0.22);
-          ctx.lineTo(Math.cos(a) * rOut, Math.sin(a) * rOut * 0.72);
-          ctx.stroke();
-        }
+      const project3D = (x, y, z) => {
+        const x1 = x * cosY - z * sinY;
+        const z1 = x * sinY + z * cosY;
+        const y2 = y * cosX - z1 * sinX;
+        const z2 = y * sinX + z1 * cosX;
+        const persp = 3.5 / (3.5 - z2 * 0.85);
+        return { x: cx + x1 * R * persp, y: cy + y2 * R * persp, z: z2, s: persp };
+      };
+
+      const hazardStrength = Math.max(darkFactor, steer.hazard);
+
+      // Compute continuous 3D morphed vertex positions across all 6 stages
+      for (let i = 0; i < N; i++) {
+        const s = seeds[i];
+        // Stage 01: 3D Himalayan Terrain Elevation Field
+        const t1x = s.gx;
+        const t1z = s.gz;
+        const ridge = Math.exp(-Math.pow((s.gx - 0.15) * 1.4, 2) - Math.pow((s.gz + 0.1) * 1.4, 2)) * 0.72;
+        const t1y = -(Math.sin(s.gx * 2.4 + clock * 0.7) * Math.cos(s.gz * 2.1 - clock * 0.5) * 0.26 + ridge) + 0.28;
+
+        // Stage 02: 3D Elser Crystalline Octahedral Lattice
+        const t2x = s.lx * (0.94 + 0.06 * Math.sin(clock * 2 + s.ph));
+        const t2y = s.ly * (0.94 + 0.06 * Math.sin(clock * 2 + s.ph));
+        const t2z = s.lz * (0.94 + 0.06 * Math.sin(clock * 2 + s.ph));
+
+        // Stage 03: 3D SENTRIX Bio-Memory Breathing Synaptic Sphere
+        const pulse = (s.strong ? 1.12 : 0.78) + 0.12 * Math.sin(clock * 2.4 + s.ph);
+        const t3x = s.sx * pulse;
+        const t3y = s.sy * pulse;
+        const t3z = s.sz * pulse;
+
+        // Stage 04: 3D Parallel 4D Spacetime Trajectory Ribbons
+        const spread = (s.curveIdx - 2.5) * 0.36;
+        const u4 = (s.curveU + clock * 0.09) % 1;
+        const t4x = lerp(-1.35, 1.35, u4);
+        const t4y = Math.sin(u4 * Math.PI) * spread * 0.9 + Math.cos(u4 * 6 + clock * 1.8 + s.curveIdx) * 0.09;
+        const t4z = Math.cos(u4 * Math.PI + s.curveIdx * 0.6) * spread * 0.85;
+
+        // Stage 05: VLM Failure Evasion Vortex (trajectories physically bend around central red anomaly!)
+        const nearC = Math.exp(-Math.pow((u4 - 0.5) * 4.6, 2));
+        const evadeDir = spread >= 0 ? 1 : -1;
+        const t5x = t4x;
+        const t5y = t4y + nearC * evadeDir * (0.58 + hazardStrength * 0.25);
+        const t5z = t4z + nearC * Math.sin(clock * 3 + s.curveIdx) * 0.35;
+
+        // Stage 06: Zero-Drift Golden-Cyan Orbital Crown
+        const crownR = 0.55 + (s.curveIdx % 3) * 0.32;
+        const a6 = s.ringA * 2 + clock * (0.35 + (s.curveIdx % 3) * 0.14);
+        const tilt6 = (s.curveIdx % 3) * 0.72;
+        const t6x = Math.cos(a6) * crownR;
+        const t6y = Math.sin(a6) * Math.cos(tilt6) * crownR;
+        const t6z = Math.sin(a6) * Math.sin(tilt6) * crownR;
+
+        const mx = t1x * mw[0] + t2x * mw[1] + t3x * mw[2] + t4x * mw[3] + t5x * mw[4] + t6x * mw[5];
+        const my = t1y * mw[0] + t2y * mw[1] + t3y * mw[2] + t4y * mw[3] + t5y * mw[4] + t6y * mw[5];
+        const mz = t1z * mw[0] + t2z * mw[1] + t3z * mw[2] + t4z * mw[3] + t5z * mw[4] + t6z * mw[5];
+
+        proj[i] = project3D(mx, my, mz);
       }
 
-      // Stage 2 (st 0.6..2.2): Elser Crystalline Symbolic Polyhedron (Psifi/Psif/Sif/Keno)
-      const w2 = clamp01(1 - Math.abs(st - 1.0) * 0.95);
-      if (w2 > 0.01) {
-        const sides = 6;
-        const rot = clock * 0.6;
-        const verts = Array.from({ length: sides }, (_, k) => {
-          const a = (k / sides) * Math.PI * 2 + rot;
-          return [Math.cos(a) * R * 0.92, Math.sin(a) * R * 0.92];
-        });
-        ctx.strokeStyle = `rgba(${accRgb}, ${(0.75 * w2).toFixed(2)})`;
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        verts.forEach(([vx, vy], k) => {
-          const [nx, ny] = verts[(k + 1) % sides];
-          const [ox, oy] = verts[(k + 2) % sides];
-          ctx.moveTo(vx, vy);
-          ctx.lineTo(nx, ny);
-          ctx.moveTo(vx, vy);
-          ctx.lineTo(ox, oy);
-        });
-        ctx.stroke();
-        const glyphs = ['Ψ', 'Φ', 'Σ', 'Κ', 'Δ', 'Ω'];
-        ctx.font = '700 12px var(--font-mono)';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        verts.forEach(([vx, vy], k) => {
-          ctx.fillStyle = `rgba(${accRgb}, ${w2.toFixed(2)})`;
-          ctx.beginPath();
-          ctx.arc(vx, vy, 13, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#ffffff';
-          ctx.fillText(glyphs[k], vx, vy);
-        });
-      }
-
-      // Stage 3 (st 1.6..3.2): SENTRIX Bio-Memory Graph & Ebbinghaus Decay Pulses
-      const w3 = clamp01(1 - Math.abs(st - 2.0) * 0.95);
-      if (w3 > 0.01) {
-        const nodes = 18;
-        const pts = Array.from({ length: nodes }, (_, i) => {
-          const ring = i < 6 ? 0.45 : 0.98;
-          const a = (i / (i < 6 ? 6 : 12)) * Math.PI * 2 + clock * (i < 6 ? 0.45 : -0.25);
-          const pulse = 1 + 0.08 * Math.sin(clock * 2.5 + i);
-          return { x: Math.cos(a) * R * ring * pulse, y: Math.sin(a) * R * ring * pulse, strong: i % 3 === 0 };
-        });
-        ctx.lineWidth = 1.2;
-        for (let i = 0; i < nodes; i++) {
-          for (let j = i + 1; j < nodes; j++) {
-            const d = Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y);
-            if (d < R * 0.72) {
-              const keep = pts[i].strong && pts[j].strong;
-              ctx.strokeStyle = keep
-                ? `rgba(${steer.lora ? '240,178,58' : accRgb}, ${(0.85 * w3).toFixed(2)})`
-                : `rgba(${inkRgb}, ${(0.16 * w3).toFixed(2)})`;
-              ctx.beginPath();
-              ctx.moveTo(pts[i].x, pts[i].y);
-              ctx.lineTo(pts[j].x, pts[j].y);
-              ctx.stroke();
+      // Draw continuous 3D structural wireframe / mesh / synaptic edges
+      ctx.lineWidth = 1.05;
+      ctx.beginPath();
+      if (mw[0] > 0.18) {
+        // 3D Terrain Grid Wireframe (Stage 01)
+        ctx.strokeStyle = `rgba(${accRgb}, ${(0.42 * mw[0]).toFixed(2)})`;
+        for (let r = 0; r < 12; r++) {
+          for (let c = 0; c < 11; c++) {
+            const a = proj[r * 12 + c];
+            const b = proj[r * 12 + c + 1];
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            if (r < 11) {
+              const d = proj[(r + 1) * 12 + c];
+              ctx.moveTo(a.x, a.y);
+              ctx.lineTo(d.x, d.y);
             }
           }
         }
-        pts.forEach((pt) => {
-          ctx.fillStyle = pt.strong ? `rgba(${steer.lora ? '240,178,58' : accRgb}, ${w3.toFixed(2)})` : `rgba(${inkRgb}, ${(0.4 * w3).toFixed(2)})`;
+        ctx.stroke();
+      }
+
+      // Continuous cross-links between morphed vertices
+      ctx.beginPath();
+      const linkRgb = steer.lora || mw[5] > 0.45 ? goldRgb : accRgb;
+      ctx.strokeStyle = `rgba(${linkRgb}, ${(0.24 + (1 - mw[0]) * 0.24).toFixed(2)})`;
+      for (let i = 0; i < N; i++) {
+        const a = proj[i];
+        const nextIdx = (i + (mw[3] + mw[4] > 0.45 ? 6 : 7)) % N;
+        const b = proj[nextIdx];
+        const dist = Math.hypot(a.x - b.x, a.y - b.y);
+        if (dist < R * 0.68) {
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+        }
+      }
+      ctx.stroke();
+
+      // Draw 3D depth-shaded luminous nodes
+      for (let i = 0; i < N; i++) {
+        const pt = proj[i];
+        const s = seeds[i];
+        const depth = clamp01((pt.z + 1.5) / 2.8);
+        const rad = (1.6 + depth * 2.8) * (s.strong ? 1.45 : 1);
+        ctx.fillStyle = s.strong
+          ? `rgba(${steer.lora || mw[5] > 0.5 ? goldRgb : accRgb}, ${(0.45 + depth * 0.52).toFixed(2)})`
+          : `rgba(${inkRgb}, ${(0.22 + depth * 0.55).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Stage 02 Elser Symbolic Glyphs orbiting the crystal vertices
+      if (mw[1] > 0.08) {
+        const glyphs = ['Ψ', 'Φ', 'Σ', 'Κ', 'Δ', 'Ω'];
+        const ringVerts = [
+          [1.25, 0, 0],
+          [-1.25, 0, 0],
+          [0, 1.25, 0],
+          [0, -1.25, 0],
+          [0, 0, 1.25],
+          [0, 0, -1.25],
+        ];
+        ctx.font = '700 12px var(--font-mono)';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ringVerts.forEach(([vx, vy, vz], k) => {
+          const gp = project3D(vx, vy, vz);
+          ctx.fillStyle = `rgba(${accRgb}, ${(mw[1] * 0.92).toFixed(2)})`;
           ctx.beginPath();
-          ctx.arc(pt.x, pt.y, pt.strong ? 5.5 : 3, 0, Math.PI * 2);
+          ctx.arc(gp.x, gp.y, 13 * Math.min(1.15, gp.s * 0.85), 0, Math.PI * 2);
           ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(glyphs[k], gp.x, gp.y);
         });
       }
 
-      // Stages 4, 5, 6 (st 2.6..5.0): Continuous 4D Trajectory Field -> VLM Failure Evasion -> Zero-Drift Lock!
-      const w456 = clamp01((st - 2.4) * 0.9);
-      if (w456 > 0.01) {
-        const hazardStrength = Math.max(darkFactor, steer.hazard);
-        const curves = 7;
-        for (let c = 0; c < curves; c++) {
-          const spread = (c - 3) * 0.24;
-          const isPrimary = c === 3;
-          ctx.beginPath();
-          for (let s = 0; s <= 40; s++) {
-            const u = s / 40;
-            const x = lerp(-R * 1.35, R * 1.35, u);
-            const baseArc = Math.sin(u * Math.PI) * spread * R * 0.95;
-            // Under Stage 05 VLM verification or rogue-drone steer, bend trajectories dynamically around anomaly!
-            const nearCenter = Math.exp(-Math.pow((u - 0.52) * 5.2, 2));
-            const evade = nearCenter * hazardStrength * R * (spread >= 0 ? 0.56 : -0.56);
-            const settle = clamp01((st - 4.35) * 1.6);
-            const y = (baseArc + evade) * (1 - settle * 0.55) + Math.sin(u * 6 + clock * 2.4 + c) * (1 - settle) * 5;
-            if (s === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
-          }
-          ctx.lineWidth = isPrimary ? 2.8 : 1.15;
-          ctx.strokeStyle = isPrimary
-            ? `rgba(${darkFactor > 0.45 ? '94,242,214' : accRgb}, ${(0.95 * w456).toFixed(2)})`
-            : `rgba(${inkRgb}, ${(0.28 * w456).toFixed(2)})`;
-          ctx.stroke();
-
-          // Moving 4D agent capsule along primary & companion paths
-          const uAgent = (clock * (0.24 + (c % 3) * 0.05) + c * 0.17) % 1;
-          const ax = lerp(-R * 1.35, R * 1.35, uAgent);
-          const nearA = Math.exp(-Math.pow((uAgent - 0.52) * 5.2, 2));
-          const settleA = clamp01((st - 4.35) * 1.6);
-          const ay = (Math.sin(uAgent * Math.PI) * spread * R * 0.95 + nearA * hazardStrength * R * (spread >= 0 ? 0.56 : -0.56)) * (1 - settleA * 0.55);
-          ctx.fillStyle = isPrimary ? `rgba(${darkFactor > 0.45 ? '94,242,214' : accRgb}, ${w456.toFixed(2)})` : `rgba(${inkRgb}, ${(0.55 * w456).toFixed(2)})`;
-          ctx.beginPath();
-          ctx.arc(ax, ay, isPrimary ? 5.2 : 2.8, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        // Stage 05 Anomaly / VLM Failure Diagnostic Zone (glowing crimson radar ring!)
-        if (hazardStrength > 0.12) {
-          const pulseR = R * (0.28 + 0.08 * Math.sin(clock * 5));
-          ctx.strokeStyle = `rgba(${warnRgb}, ${(0.85 * hazardStrength).toFixed(2)})`;
-          ctx.lineWidth = 1.8;
-          ctx.setLineDash([5, 5]);
-          ctx.beginPath();
-          ctx.arc(R * 0.06, 0, pulseR, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.fillStyle = `rgba(${warnRgb}, ${(0.18 * hazardStrength).toFixed(2)})`;
-          ctx.beginPath();
-          ctx.arc(R * 0.06, 0, pulseR, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.font = '700 10px var(--font-mono)';
-          ctx.fillStyle = `rgba(${warnRgb}, ${hazardStrength.toFixed(2)})`;
-          ctx.textAlign = 'center';
-          ctx.fillText('VLM ANOMALY · REROUTED <180ms', R * 0.06, -pulseR - 10);
-        }
+      // Stage 05 Anomaly / VLM Failure Diagnostic Radar Core (pure 3D center!)
+      if (hazardStrength > 0.14) {
+        const pulseR = R * (0.28 + 0.07 * Math.sin(clock * 5.2));
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.strokeStyle = `rgba(${warnRgb}, ${(0.88 * hazardStrength).toFixed(2)})`;
+        ctx.lineWidth = 1.9;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.arc(0, 0, pulseR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = `rgba(${warnRgb}, ${(0.18 * hazardStrength).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(0, 0, pulseR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = '700 10.5px var(--font-mono)';
+        const label = 'VLM ANOMALY · REROUTED <180ms';
+        const tw = ctx.measureText(label).width;
+        ctx.fillStyle = `rgba(14, 6, 10, ${(0.76 * hazardStrength).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.roundRect(-tw * 0.5 - 10, -pulseR - 25, tw + 20, 20, 999);
+        ctx.fill();
+        ctx.fillStyle = `rgba(255, 134, 122, ${hazardStrength.toFixed(2)})`;
+        ctx.textAlign = 'center';
+        ctx.fillText(label, 0, -pulseR - 11.5);
+        ctx.restore();
       }
 
-      // Persistent Optical-Axis Anchor Ring (never leaves center across all 6 stages!)
-      ctx.strokeStyle = `rgba(${accRgb}, 0.55)`;
+      // Persistent Optical-Axis Anchor Reticle (never leaves center across all 6 stages!)
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.strokeStyle = `rgba(${accRgb}, 0.58)`;
       ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.arc(0, 0, R * (0.18 + 0.02 * Math.sin(clock * 2.2)), 0, Math.PI * 2);
+      ctx.arc(0, 0, R * (0.17 + 0.018 * Math.sin(clock * 2.2)), 0, Math.PI * 2);
       ctx.stroke();
-      ctx.fillStyle = `rgba(${accRgb}, 0.9)`;
+      ctx.fillStyle = `rgba(${accRgb}, 0.92)`;
       ctx.beginPath();
-      ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
+      ctx.arc(0, 0, 4.4, 0, Math.PI * 2);
       ctx.fill();
 
       // Volumetric fog veil if user activates "+ Terai Fog" world steering event
       if (steer.fog > 0.05) {
         const fg = ctx.createRadialGradient(0, 0, R * 0.2, 0, 0, R * 1.9);
-        fg.addColorStop(0, `rgba(218, 232, 244, ${(0.18 * steer.fog).toFixed(2)})`);
-        fg.addColorStop(1, `rgba(196, 216, 234, ${(0.52 * steer.fog).toFixed(2)})`);
+        fg.addColorStop(0, `rgba(218, 234, 248, ${(0.2 * steer.fog).toFixed(2)})`);
+        fg.addColorStop(1, `rgba(196, 218, 238, ${(0.56 * steer.fog).toFixed(2)})`);
         ctx.fillStyle = fg;
         ctx.fillRect(-w, -h, w * 2, h * 2);
       }
-
       ctx.restore();
 
       if (!reduce) raf = requestAnimationFrame(draw);
@@ -404,6 +466,7 @@ export default function WorldModelContinuity() {
 
     return () => {
       cancelAnimationFrame(raf);
+      cancelAnimationFrame(roRaf);
       ro.disconnect();
       io.disconnect();
     };
@@ -443,7 +506,18 @@ export default function WorldModelContinuity() {
     <section id="world-model" className="wm-root" aria-labelledby="wm-heading">
       {/* Pinned 6-Stage Continuous Scroll Track */}
       <div ref={trackRef} className="wm-track">
-        <div className={`wm-stage ${isDarkStage ? 'is-dark' : 'is-light'}`}>
+        <div
+          className={`wm-stage ${isDarkStage ? 'is-dark' : 'is-light'}`}
+          onPointerMove={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            ptrRef.current.tx = ((e.clientX - r.left) / Math.max(1, r.width) - 0.5) * 2;
+            ptrRef.current.ty = ((e.clientY - r.top) / Math.max(1, r.height) - 0.5) * 2;
+          }}
+          onPointerLeave={() => {
+            ptrRef.current.tx = 0;
+            ptrRef.current.ty = 0;
+          }}
+        >
           {/* Persistent Top Chrome that adaptively inverts on Stage 05 */}
           <header className="wm-chrome">
             <span className="wm-brand">SUV-1478 · 4D WORLD-ACTION MODEL</span>
@@ -541,26 +615,30 @@ export default function WorldModelContinuity() {
         </div>
       </div>
 
-      {/* CHURN-Inspired Scroll-Scrubbed Word-Fill Research Manifesto */}
+      {/* CHURN-Inspired Scroll-Scrubbed Frozen-to-Thawed Research Manifesto */}
       <div className="wm-manifesto-wrap">
-        <div className="wrap wm-manifesto-grid" ref={manifestoRef}>
-          <p className="wm-manifesto-text">
-            {MANIFESTO_WORDS.map((word, idx) => (
-              <span
-                key={`${word}-${idx}`}
-                ref={(el) => (wordRefs.current[idx] = el)}
-                className="wm-mword"
-              >
-                {word}{' '}
-              </span>
-            ))}
-          </p>
-          <aside className="wm-manifesto-side">
-            <p className="t-label">2027 RESEARCH THESIS · SHUVAM SINGH</p>
-            <p>
-              Built out of real constraint in Nepal — from 4,096-token local models to hilly autonomous rovers and 4D urban airspace. Currently preparing 2027 MPhil / Master’s research applications across Australia, Europe (DEAI), and East Asia.
-            </p>
-          </aside>
+        <div className="wrap">
+          <FrozenStatement label="2027 RESEARCH THESIS · SCROLL OR HOVER TO THAW FROZEN INK">
+            <div className="wm-manifesto-grid" ref={manifestoRef}>
+              <p className="wm-manifesto-text">
+                {MANIFESTO_WORDS.map((word, idx) => (
+                  <span
+                    key={`${word}-${idx}`}
+                    ref={(el) => (wordRefs.current[idx] = el)}
+                    className="wm-mword"
+                  >
+                    {word}
+                  </span>
+                ))}
+              </p>
+              <aside className="wm-manifesto-side">
+                <p className="t-label">2027 RESEARCH THESIS · SHUVAM SINGH</p>
+                <p>
+                  Built out of real constraint in Nepal — from 4,096-token local models to hilly autonomous rovers and 4D urban airspace. Currently preparing 2027 MPhil / Master’s research applications across Australia, Europe (DEAI), and East Asia.
+                </p>
+              </aside>
+            </div>
+          </FrozenStatement>
         </div>
       </div>
     </section>

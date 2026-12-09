@@ -85,6 +85,54 @@ export const sound = {
     });
   },
 
+  // Crystalline ice shimmer when Deep Freeze or winter frost crystallizes.
+  frost() {
+    const c = audio();
+    if (!c) return;
+    const t = c.currentTime;
+    [1760, 2349.3, 2793.8, 3520].forEach((freq, i) => {
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(freq, t + i * 0.045);
+      o.frequency.exponentialRampToValueAtTime(freq * 1.03, t + i * 0.045 + 0.25);
+      env(g, t + i * 0.045, 0.006, 0.035, 0.32);
+      o.connect(g).connect(master);
+      o.start(t + i * 0.045);
+      o.stop(t + i * 0.045 + 0.38);
+    });
+  },
+
+  // Warm pneumatic thermal de-ice pulse + CAT IIIB lock tone.
+  defrost() {
+    const c = audio();
+    if (!c) return;
+    const t = c.currentTime;
+    const src = c.createBufferSource();
+    src.buffer = noiseBuffer(c, 1.0);
+    const f = c.createBiquadFilter();
+    f.type = 'bandpass';
+    f.Q.value = 1.4;
+    f.frequency.setValueAtTime(600, t);
+    f.frequency.exponentialRampToValueAtTime(2400, t + 0.5);
+    f.frequency.exponentialRampToValueAtTime(900, t + 0.95);
+    const ng = c.createGain();
+    env(ng, t, 0.14, 0.14, 0.78);
+    src.connect(f).connect(ng).connect(master);
+    src.start(t);
+    src.stop(t + 1.0);
+    [587.33, 880, 1174.66].forEach((freq, i) => {
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = 'triangle';
+      o.frequency.value = freq;
+      env(g, t + 0.08 + i * 0.06, 0.01, 0.055, 0.38);
+      o.connect(g).connect(master);
+      o.start(t + 0.08 + i * 0.06);
+      o.stop(t + 0.08 + i * 0.06 + 0.45);
+    });
+  },
+
   // A Tibetan singing bowl: inharmonic partials with slow beating.
   bowl(pitch = 1) {
     const c = audio();
