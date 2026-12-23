@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { CircleHalfIcon, CommandIcon, MoonIcon, SnowflakeIcon, SpeakerHighIcon, SpeakerSlashIcon, SunIcon, XIcon } from '@phosphor-icons/react';
+import { CircleHalfIcon, CommandIcon, MoonIcon, SpeakerHighIcon, SpeakerSlashIcon, SunIcon, XIcon } from '@phosphor-icons/react';
 import { waypoints } from '../../data/waypoints';
 import { profile } from '../../data/profile';
 import { setState, useStore } from '../../lib/store';
@@ -33,13 +33,6 @@ export default function Nav() {
   const active = useActiveWaypoint();
   const [hidden, setHidden] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
-  const [deepFreeze, setDeepFreeze] = useState(false);
-
-  useEffect(() => {
-    const onFreeze = (e) => setDeepFreeze(Boolean(e?.detail?.deep));
-    window.addEventListener('ss-freeze-state', onFreeze);
-    return () => window.removeEventListener('ss-freeze-state', onFreeze);
-  }, []);
   const appearanceLabel = (appearanceLabels[lang] || appearanceLabels.en).title;
   const themePref = useStore((s) => s.themePref);
   const yap = useStore((s) => s.yap);
@@ -172,16 +165,6 @@ export default function Nav() {
               {t('nav.yap')}
             </button>
           </div>
-          <button
-            type="button"
-            className={`nav-frost-btn ${deepFreeze ? 'is-frozen' : ''}`}
-            aria-pressed={deepFreeze}
-            title={deepFreeze ? 'Thaw Deep Freeze mode' : 'Engage Sheetlahar Deep Freeze across site'}
-            onClick={() => window.dispatchEvent(new CustomEvent('ss-toggle-freeze'))}
-          >
-            <SnowflakeIcon size={15} weight="bold" aria-hidden="true" />
-            <span>{deepFreeze ? 'THAW' : 'FREEZE'}</span>
-          </button>
           <button type="button" className="icon-btn" onClick={() => setAppearanceOpen(true)} aria-label={appearanceLabel} aria-haspopup="dialog" title={appearanceLabel}>
             <ThemeIcon size={17} weight="bold" />
           </button>

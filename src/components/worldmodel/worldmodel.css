@@ -314,24 +314,11 @@
   letter-spacing: -0.02em;
 }
 .wm-mword {
-  display: inline-block;
-  margin-right: 0.24em;
-  color: color-mix(in oklab, #6cb6eb 58%, var(--ink) 18%);
-  text-shadow: 0 0 14px rgba(132, 206, 255, 0.45);
-  filter: blur(0.65px);
-  transform: translateY(2px);
-  transition:
-    color 0.42s cubic-bezier(0.16, 1, 0.3, 1),
-    text-shadow 0.42s ease,
-    filter 0.42s ease,
-    transform 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+  color: color-mix(in oklab, var(--ink) 20%, transparent);
+  transition: color 0.28s ease;
 }
-.wm-mword.is-lit,
-.wm-mword:hover {
+.wm-mword.is-lit {
   color: var(--ink);
-  text-shadow: none;
-  filter: blur(0);
-  transform: translateY(0);
 }
 .wm-manifesto-side {
   display: grid;

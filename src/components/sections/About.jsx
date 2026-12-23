@@ -16,7 +16,6 @@ import { Term } from '../ui/Term';
 import Yap from '../ui/Yap';
 import { MdxArrow, MdxCharText } from '../ui/MdxButton';
 import TradingCard from './TradingCard';
-import { FrozenStatement } from '../fx/WinterAtmosphere';
 import { countUp } from '../work/countUp';
 import { profile, stats } from '../../data/profile';
 import { gsap, ScrollTrigger, SplitText, reducedMotion, scrollToTarget } from '../../lib/motion';
@@ -585,34 +584,32 @@ export default function About() {
         <p className="ab-kicker t-label">
           <span aria-hidden="true">01</span> {t('kicker')}
         </p>
-        <FrozenStatement label="02°C LALITPUR FROST · GLIDE CURSOR TO THAW">
-          <p className="manifesto">
-            {wordsOf(tc('about.manifesto'), {
-              p1: (
-                <Pill>
-                  <PillJanaki />
-                </Pill>
-              ),
-              janakpur,
-              sita: <Term id="sita">{tc('about.sita')}</Term>,
-              p2: (
-                <Pill>
-                  <PillMemory />
-                </Pill>
-              ),
-              p3: (
-                <Pill>
-                  <PillAir />
-                </Pill>
-              ),
-              p4: (
-                <Pill>
-                  <PillTrust />
-                </Pill>
-              ),
-            })}
-          </p>
-        </FrozenStatement>
+        <p className="manifesto">
+          {wordsOf(tc('about.manifesto'), {
+            p1: (
+              <Pill>
+                <PillJanaki />
+              </Pill>
+            ),
+            janakpur,
+            sita: <Term id="sita">{tc('about.sita')}</Term>,
+            p2: (
+              <Pill>
+                <PillMemory />
+              </Pill>
+            ),
+            p3: (
+              <Pill>
+                <PillAir />
+              </Pill>
+            ),
+            p4: (
+              <Pill>
+                <PillTrust />
+              </Pill>
+            ),
+          })}
+        </p>
 
         {/* Instagram Reel 00:00-00:05 Kinetic Chat Hook + MDX Orbiting Capability Cloud */}
         <ReelDialogueAndOrbit lang={lang} />

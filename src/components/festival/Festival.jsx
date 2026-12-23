@@ -72,194 +72,10 @@ const WINTER_TIMELINE = [
 ];
 
 function FrostWindowPane({ onWiped }) {
-  const bgCanvasRef = useRef(null);
   const canvasRef = useRef(null);
   const [clearedPct, setClearedPct] = useState(0);
   const wipedPixels = useRef(0);
   const stamped = useRef(false);
-
-  // Live animated Lalitpur 06:00 AM snowy dawn behind the frosted glass!
-  useEffect(() => {
-    const bg = bgCanvasRef.current;
-    if (!bg) return undefined;
-    const ctx = bg.getContext('2d');
-    const W = bg.width;
-    const H = bg.height;
-    const reduce = reducedMotion();
-    let raf = 0;
-    let visible = false;
-    let t = 0;
-    let last = 0;
-
-    const flakes = Array.from({ length: 48 }, (_, i) => ({
-      x: ((i * 73) % W),
-      y: ((i * 41) % H),
-      r: 0.9 + (i % 3) * 0.7,
-      vy: 14 + (i % 5) * 6,
-      vx: -6 + (i % 4) * 3,
-      ph: i * 0.9,
-    }));
-
-    const drawDawn = (now) => {
-      raf = 0;
-      if (!visible || document.hidden) return;
-      const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
-      last = now;
-      t += dt;
-
-      // Golden Himalayan dawn sky gradient
-      const sky = ctx.createLinearGradient(0, 0, 0, H);
-      sky.addColorStop(0, '#0f294d');
-      sky.addColorStop(0.46, '#3b74b0');
-      sky.addColorStop(0.78, '#d49d86');
-      sky.addColorStop(1, '#f7d5b2');
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, W, H);
-
-      // Sun & warm atmospheric halo rising behind Machhapuchhre / Langtang
-      const sunX = 322;
-      const sunY = 66 + Math.sin(t * 0.4) * 2;
-      const halo = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, 94);
-      halo.addColorStop(0, 'rgba(255, 245, 206, 0.96)');
-      halo.addColorStop(0.32, 'rgba(255, 196, 134, 0.44)');
-      halo.addColorStop(1, 'rgba(255, 196, 134, 0)');
-      ctx.fillStyle = halo;
-      ctx.fillRect(sunX - 96, sunY - 96, 192, 192);
-      ctx.fillStyle = '#fff8de';
-      ctx.beginPath();
-      ctx.arc(sunX, sunY, 15, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Alpenglow snow-capped Himalaya range
-      ctx.fillStyle = '#edf6ff';
-      ctx.beginPath();
-      ctx.moveTo(0, 158);
-      ctx.lineTo(52, 94);
-      ctx.lineTo(94, 120);
-      ctx.lineTo(152, 64);
-      ctx.lineTo(208, 118);
-      ctx.lineTo(266, 70);
-      ctx.lineTo(320, 112);
-      ctx.lineTo(374, 80);
-      ctx.lineTo(420, 118);
-      ctx.lineTo(420, H);
-      ctx.lineTo(0, H);
-      ctx.closePath();
-      ctx.fill();
-
-      // Blue alpine shadow facets
-      ctx.fillStyle = 'rgba(116, 162, 208, 0.56)';
-      ctx.beginPath();
-      ctx.moveTo(52, 94); ctx.lineTo(94, 120); ctx.lineTo(74, 158); ctx.lineTo(20, 158); ctx.closePath();
-      ctx.moveTo(152, 64); ctx.lineTo(208, 118); ctx.lineTo(176, 158); ctx.lineTo(118, 158); ctx.closePath();
-      ctx.moveTo(266, 70); ctx.lineTo(320, 112); ctx.lineTo(290, 158); ctx.lineTo(240, 158); ctx.closePath();
-      ctx.fill();
-
-      // Drifting golden valley mist ribbon
-      const mistX = Math.sin(t * 0.35) * 28;
-      const mg = ctx.createRadialGradient(W * 0.5 + mistX, 168, 20, W * 0.5 + mistX, 168, 230);
-      mg.addColorStop(0, 'rgba(248, 240, 234, 0.54)');
-      mg.addColorStop(1, 'rgba(248, 240, 234, 0)');
-      ctx.fillStyle = mg;
-      ctx.fillRect(0, 120, W, 90);
-
-      // Snow-dusted Phulchowki ridge + Patan pagoda silhouette
-      ctx.fillStyle = '#253b52';
-      ctx.beginPath();
-      ctx.moveTo(0, 178);
-      ctx.quadraticCurveTo(96, 140, 210, 162);
-      ctx.quadraticCurveTo(320, 182, 420, 152);
-      ctx.lineTo(420, H);
-      ctx.lineTo(0, H);
-      ctx.closePath();
-      ctx.fill();
-
-      // Patan multi-tiered pagoda with tiny glowing winter morning windows
-      ctx.fillStyle = '#111d2b';
-      ctx.fillRect(0, 198, W, H - 198);
-      const px = 86;
-      const py = 198;
-      ctx.fillRect(px - 13, py - 24, 26, 24);
-      [0, 1, 2].forEach((tier) => {
-        const tw = 42 - tier * 9;
-        const ty = py - 22 - tier * 12;
-        ctx.beginPath();
-        ctx.moveTo(px - tw / 2, ty + 2);
-        ctx.lineTo(px - tw * 0.28, ty - 8);
-        ctx.lineTo(px + tw * 0.28, ty - 8);
-        ctx.lineTo(px + tw / 2, ty + 2);
-        ctx.closePath();
-        ctx.fill();
-        // Snow dusting on pagoda tier!
-        ctx.strokeStyle = 'rgba(236, 247, 255, 0.85)';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.moveTo(px - tw * 0.45, ty);
-        ctx.lineTo(px - tw * 0.28, ty - 8);
-        ctx.lineTo(px + tw * 0.28, ty - 8);
-        ctx.lineTo(px + tw * 0.45, ty);
-        ctx.stroke();
-      });
-      // Golden gajur finial & twinkling warm dawn windows
-      ctx.fillStyle = '#ffd06b';
-      ctx.beginPath();
-      ctx.arc(px, py - 58, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-      [42, 54, 128, 146, 260, 274, 352].forEach((wx, idx) => {
-        const flicker = 0.65 + 0.35 * Math.sin(t * 3 + idx * 1.7);
-        ctx.fillStyle = `rgba(255, 202, 114, ${flicker.toFixed(2)})`;
-        ctx.fillRect(wx, 203 + (idx % 2) * 6, 4, 4);
-      });
-
-      // Live falling winter snow OUTSIDE the frosted window!
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-      for (let i = 0; i < flakes.length; i++) {
-        const f = flakes[i];
-        if (!reduce) {
-          f.y += f.vy * dt;
-          f.x += (f.vx + Math.sin(t * 1.3 + f.ph) * 7) * dt;
-          if (f.y > H + 4) {
-            f.y = -4;
-            f.x = (f.x + 117) % W;
-          }
-          if (f.x < -4) f.x = W + 4;
-          else if (f.x > W + 4) f.x = -4;
-        }
-        ctx.beginPath();
-        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      ctx.fillStyle = 'rgba(8, 16, 28, 0.72)';
-      ctx.beginPath();
-      ctx.roundRect(8, 206, 286, 19, 6);
-      ctx.fill();
-      ctx.fillStyle = '#e6f5ff';
-      ctx.font = '600 9.5px ui-monospace, monospace';
-      ctx.fillText('LALITPUR DAWN · 02°C · PHULCHOWKI RIM 2,762M', 15, 219);
-
-      if (!reduce) raf = requestAnimationFrame(drawDawn);
-    };
-
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        visible = entry.isIntersecting;
-        if (visible && !raf) {
-          last = 0;
-          raf = requestAnimationFrame(drawDawn);
-        } else if (!visible && raf) {
-          cancelAnimationFrame(raf);
-          raf = 0;
-        }
-      },
-      { threshold: 0.05 },
-    );
-    io.observe(bg);
-    return () => {
-      cancelAnimationFrame(raf);
-      io.disconnect();
-    };
-  }, []);
 
   const seedFrost = () => {
     const c = canvasRef.current;
@@ -269,45 +85,18 @@ function FrostWindowPane({ onWiped }) {
     const h = c.height;
     ctx.globalCompositeOperation = 'source-over';
     const g = ctx.createLinearGradient(0, 0, w, h);
-    g.addColorStop(0, 'rgba(214, 235, 252, 0.94)');
-    g.addColorStop(0.5, 'rgba(196, 222, 246, 0.91)');
-    g.addColorStop(1, 'rgba(226, 242, 255, 0.95)');
+    g.addColorStop(0, 'rgba(220, 236, 252, 0.94)');
+    g.addColorStop(0.5, 'rgba(202, 224, 246, 0.91)');
+    g.addColorStop(1, 'rgba(232, 244, 255, 0.95)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
-
-    // Procedural branching fractal frost ferns growing from glass frame edges!
-    let s = 20835;
-    const rnd = () => {
-      s = (s * 1664525 + 1013904223) >>> 0;
-      return s / 4294967296;
-    };
-    const fern = (x, y, a, len, depth) => {
-      if (depth <= 0 || len < 4) return;
-      const nx = x + Math.cos(a) * len;
-      const ny = y + Math.sin(a) * len;
-      ctx.strokeStyle = `rgba(255, 255, 255, ${(0.28 + depth * 0.14).toFixed(2)})`;
-      ctx.lineWidth = Math.max(0.6, depth * 0.42);
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(nx, ny);
-      ctx.stroke();
-      fern(nx, ny, a - 0.52, len * 0.64, depth - 1);
-      fern(nx, ny, a + 0.52, len * 0.64, depth - 1);
-    };
-    for (let i = 0; i < 16; i++) {
-      const side = i % 4;
-      const sx = side === 0 ? 0 : side === 1 ? w : rnd() * w;
-      const sy = side === 2 ? 0 : side === 3 ? h : rnd() * h;
-      const baseA = side === 0 ? (rnd() - 0.5) * 1.1 : side === 1 ? Math.PI + (rnd() - 0.5) * 1.1 : side === 2 ? Math.PI * 0.5 + (rnd() - 0.5) : -Math.PI * 0.5 + (rnd() - 0.5);
-      fern(sx, sy, baseA, 24 + rnd() * 22, 4);
-    }
-    // Delicate 6-point ice crystal rosettes & misty condensation beads
-    ctx.strokeStyle = 'rgba(255,255,255,0.58)';
-    ctx.lineWidth = 0.9;
-    for (let i = 0; i < 36; i++) {
-      const cx = (i * 83) % w;
-      const cy = (i * 59) % h;
-      const r = 8 + (i % 5) * 4.5;
+    // Crystalline frost ferns & rime speckles
+    ctx.strokeStyle = 'rgba(255,255,255,0.62)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 42; i++) {
+      const cx = ((i * 83) % w);
+      const cy = ((i * 59) % h);
+      const r = 10 + (i % 5) * 6;
       for (let k = 0; k < 6; k++) {
         const a = (k * Math.PI) / 3 + i * 0.2;
         ctx.beginPath();
@@ -316,15 +105,14 @@ function FrostWindowPane({ onWiped }) {
         ctx.stroke();
       }
     }
-    ctx.fillStyle = 'rgba(130, 174, 218, 0.18)';
-    for (let i = 0; i < 180; i++) {
+    ctx.fillStyle = 'rgba(130, 172, 212, 0.16)';
+    for (let i = 0; i < 160; i++) {
       ctx.beginPath();
-      ctx.arc((i * 47) % w, (i * 31) % h, 0.9 + (i % 3) * 0.7, 0, Math.PI * 2);
+      ctx.arc((i * 47) % w, (i * 31) % h, 1 + (i % 3), 0, Math.PI * 2);
       ctx.fill();
     }
     wipedPixels.current = 0;
     setClearedPct(0);
-    sound.frost?.();
   };
 
   useEffect(() => {
@@ -340,16 +128,16 @@ function FrostWindowPane({ onWiped }) {
     const ctx = c.getContext('2d');
     ctx.save();
     ctx.globalCompositeOperation = 'destination-out';
-    const rg = ctx.createRadialGradient(x, y, 4, x, y, 42);
-    rg.addColorStop(0, 'rgba(0,0,0,0.96)');
-    rg.addColorStop(0.62, 'rgba(0,0,0,0.58)');
+    const rg = ctx.createRadialGradient(x, y, 4, x, y, 38);
+    rg.addColorStop(0, 'rgba(0,0,0,0.95)');
+    rg.addColorStop(0.6, 'rgba(0,0,0,0.55)');
     rg.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = rg;
     ctx.beginPath();
-    ctx.arc(x, y, 42, 0, Math.PI * 2);
+    ctx.arc(x, y, 38, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
-    wipedPixels.current = Math.min(100, wipedPixels.current + 3.0);
+    wipedPixels.current = Math.min(100, wipedPixels.current + 3.2);
     const pct = Math.min(100, Math.round(wipedPixels.current));
     setClearedPct(pct);
     if (pct >= 35 && !stamped.current) {
@@ -361,7 +149,26 @@ function FrostWindowPane({ onWiped }) {
   return (
     <div className="fest-frost-wrap">
       <div className="fest-frost-stage">
-        <canvas ref={bgCanvasRef} width={420} height={230} className="fest-frost-bg" aria-hidden="true" />
+        <svg viewBox="0 0 420 230" className="fest-frost-bg" aria-hidden="true">
+          <defs>
+            <linearGradient id="win-sky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#143662" />
+              <stop offset="56%" stopColor="#4f88c2" />
+              <stop offset="100%" stopColor="#f3cfb0" />
+            </linearGradient>
+          </defs>
+          <rect width="420" height="230" fill="url(#win-sky)" />
+          <circle cx="326" cy="64" r="24" fill="#fff2cf" opacity="0.92" />
+          {/* Snow-capped Himalaya */}
+          <path d="M0 156 L55 96 L96 122 L152 68 L208 118 L266 74 L322 114 L375 84 L420 120 L420 230 L0 230 Z" fill="#e9f4ff" />
+          <path d="M55 96 L96 122 L76 156 L22 156 Z M152 68 L208 118 L175 158 L120 158 Z M266 74 L322 114 L290 158 L242 158 Z" fill="#9bc2e6" opacity="0.55" />
+          {/* Snow-dusted Phulchowki ridge & Patan silhouette */}
+          <path d="M0 178 Q95 142 210 164 T420 154 L420 230 L0 230 Z" fill="#2c445c" />
+          <path d="M0 198 H420 V230 H0 Z" fill="#132131" />
+          <text x="16" y="218" fill="#d4ebff" fontSize="10" fontFamily="var(--font-mono)" letterSpacing="1.4">
+            LALITPUR DAWN · 03°C · PHULCHOWKI RIM 2,762M
+          </text>
+        </svg>
         <canvas
           ref={canvasRef}
           width={420}
@@ -374,22 +181,13 @@ function FrostWindowPane({ onWiped }) {
           aria-label="Drag across frosted Lalitpur window to wipe away morning ice crystals"
         />
         <span className="fest-frost-badge">
-          {clearedPct > 10 ? `${clearedPct}% DEFROSTED · LIVE SNOW` : 'WIPE FROST WITH CURSOR'}
+          {clearedPct > 10 ? `${clearedPct}% DEFROSTED` : 'WIPE FROST WITH CURSOR'}
         </span>
       </div>
       <div className="fest-sky-actions">
         <button type="button" data-btn-hover="" className="btn btn-ghost btn-sm mdx-hover-target" onClick={seedFrost}>
           <SnowflakeIcon size={15} weight="bold" aria-hidden="true" />
           <MdxCharText text="Re-Frost Glass" />
-        </button>
-        <button
-          type="button"
-          data-btn-hover=""
-          className="btn btn-ghost btn-sm mdx-hover-target"
-          onClick={() => window.dispatchEvent(new CustomEvent('ss-toggle-freeze', { detail: { deep: true } }))}
-        >
-          <SnowflakeIcon size={15} weight="fill" aria-hidden="true" />
-          <MdxCharText text="Deep Freeze Site" />
         </button>
         <button
           type="button"

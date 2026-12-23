@@ -5,7 +5,6 @@ import Nav from './components/layout/Nav';
 import Toasts from './components/layout/Toasts';
 import FlightMap from './components/layout/FlightMap';
 import EggsController from './components/layout/EggsController';
-import WinterAtmosphere from './components/fx/WinterAtmosphere';
 import Hero from './components/hero/Hero';
 import About from './components/sections/About';
 import FlowPath from './components/fx/FlowPath';
@@ -150,7 +149,6 @@ export default function App() {
     <>
       <ThemeSync />
       <EggsController />
-      <WinterAtmosphere />
       <Intro />
       <Nav />
       <ScrollMeter />

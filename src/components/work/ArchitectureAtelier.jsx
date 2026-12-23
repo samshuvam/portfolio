@@ -372,19 +372,6 @@ export default function ArchitectureAtelier({ onSelectProject, lang }) {
       ctx.arc(cx, cy, 14 + Math.sin(t * 3) * 2.5, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Atmospheric winter micro-crystals swirling inside the studio when Terai Fog / Nepal Slope is active!
-      if (cfg.turb > 0.45) {
-        const moteCount = Math.round(cfg.turb * 28);
-        ctx.fillStyle = 'rgba(224, 244, 255, 0.52)';
-        for (let m = 0; m < moteCount; m++) {
-          const mx = ((m * 97.3 + t * (28 + (m % 5) * 9) + ptr.x * 24) % (w + 20)) - 10;
-          const my = ((m * 61.7 + t * (16 + (m % 4) * 7) + Math.sin(t * 2 + m) * 10) % (h + 20)) - 10;
-          ctx.beginPath();
-          ctx.arc(mx, my, 0.9 + (m % 3) * 0.55, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-
       if (!reduce) raf = requestAnimationFrame(draw);
     };
 

@@ -40,7 +40,6 @@ export default function CommandPalette() {
     ...waypoints.map(w => ({ id: w.id, title: loc(w).label, detail: w.code, run: () => { close(); requestAnimationFrame(() => scrollToTarget(`#${w.id}`)); } })),
     ...projects.map(p => ({ id: p.id, title: lp(p).title, detail: lp(p).category, run: () => setState({ palette: false, project: p.id }) })),
     { id: 'cat3b-command', title: 'Replay Janakpur Super-Fog CAT IIIB Takeoff', detail: 'WINTER', run: () => { close(); window.dispatchEvent(new CustomEvent('ss-replay-takeoff')); } },
-    { id: 'freeze-command', title: 'Toggle Sheetlahar Deep Freeze (-02°C)', detail: 'FROST', run: () => { close(); window.dispatchEvent(new CustomEvent('ss-toggle-freeze')); } },
     { id: 'jarvis-command', title: 'Boot J.A.R.V.I.S. Mk-85 HUD', detail: 'MARVEL', run: () => { close(); window.dispatchEvent(new CustomEvent('ss-egg-jarvis')); } },
     { id: 'drs-command', title: 'Launch Cricket DRS 4D Hawk-Eye', detail: 'CRICKET', run: () => { close(); window.dispatchEvent(new CustomEvent('ss-egg-drs')); } },
     { id: 'portal-command', title: 'Open Kamar-Taj Portal (Kathmandu)', detail: 'EARTH-616', run: () => { close(); window.dispatchEvent(new CustomEvent('ss-egg-kamartaj')); } },
